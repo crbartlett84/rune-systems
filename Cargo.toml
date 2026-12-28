@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/rune-win", "crates/rune-ui", "apps/runeflow", "apps/runetrail", "apps/runevault"]
+members = ["crates/rune-win", "crates/rune-ui", "apps/runeflow", "apps/runetrail", "apps/runevault", "apps/runepulse"]
 
 [workspace.package]
 version = "0.1.0"

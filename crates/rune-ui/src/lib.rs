@@ -16,7 +16,7 @@ pub const NEW: u32 = 0x38e08b;
 pub const CHANGED: u32 = 0xffd23f;
 pub const GONE: u32 = 0xff4d63;
 
-icon_assets!(ExtraIcons, [Activity, AppWindow, ArrowDownLeft, ArrowUpRight, Waypoints, EthernetPort, ClockFading, Pause, Play, FolderOpen, Copy, Search, ShieldAlert, ShieldCheck, TriangleAlert, Download, Trash, Unplug, CircleX, X, ArrowDown, ArrowUp, Globe, IdCard, Funnel, FileText, FilePlus, Clock, ChevronUp, ChevronDown, ArrowDownToLine, Crosshair, FolderPlus, KeyRound, Lock, Monitor, Plus, Save, ListTree, FileKey, Link]);
+icon_assets!(ExtraIcons, [Activity, AppWindow, ArrowDownLeft, ArrowUpRight, Waypoints, EthernetPort, ClockFading, Pause, Play, FolderOpen, Copy, Search, ShieldAlert, ShieldCheck, TriangleAlert, Download, Trash, Unplug, CircleX, X, ArrowDown, ArrowUp, Globe, IdCard, Funnel, FileText, FilePlus, Clock, ChevronUp, ChevronDown, ArrowDownToLine, Crosshair, FolderPlus, KeyRound, Lock, Monitor, Plus, Save, ListTree, FileKey, Link, Cpu, Gauge, Cog, Power, FileSearch, ChevronRight]);
 /// The icons a Rune app carries: the component set plus ours.
 pub struct RuneAssets;
 impl AssetSource for RuneAssets {
@@ -90,6 +90,8 @@ pub enum Rune {
     Raidho,
     /// Protection: RuneVault.
     Algiz,
+    /// P, what fate holds: RunePulse.
+    Perthro,
 }
 /// The family mark: an upright stave with one branch in each colour. Runes were
 /// cut, so every line is straight.
@@ -99,6 +101,7 @@ pub fn mark(rune: Rune, side: f32) -> impl IntoElement {
         let k = side / 24.;
         let cuts = match rune {
             Rune::Fehu => [(EMBER, vec![at(0.36, 0.20), at(0.80, 0.42)]), (VOLT, vec![at(0.36, 0.52), at(0.80, 0.74)]), (TEXT, vec![at(0.36, 0.06), at(0.36, 0.94)])],
+            Rune::Perthro => [(EMBER, vec![at(0.28, 0.10), at(0.52, 0.35), at(0.80, 0.09)]), (VOLT, vec![at(0.28, 0.90), at(0.52, 0.65), at(0.80, 0.91)]), (TEXT, vec![at(0.28, 0.06), at(0.28, 0.94)])],
             Rune::Algiz => [(EMBER, vec![at(0.50, 0.56), at(0.14, 0.12)]), (VOLT, vec![at(0.50, 0.56), at(0.86, 0.12)]), (TEXT, vec![at(0.50, 0.06), at(0.50, 0.94)])],
             Rune::Raidho => [(VOLT, vec![at(0.36, 0.52), at(0.78, 0.92)]), (EMBER, vec![at(0.32, 0.10), at(0.74, 0.31), at(0.32, 0.52)]), (TEXT, vec![at(0.32, 0.06), at(0.32, 0.94)])],
         };

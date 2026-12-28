@@ -7,6 +7,7 @@ Small, fast Windows tools with one look. Free and open source (GPL v3).
 | `apps/runeflow` | **RuneFlow**: which program owns every connection and listening port on this PC |
 | `apps/runetrail` | **RuneTrail**: any log, or several on one timeline |
 | `apps/runevault` | **RuneVault**: certificates, keys and keystores, soonest to expire first |
+| `apps/runepulse` | **RunePulse**: what your PC is doing, what it was doing, and who's behind it |
 | `crates/rune-ui` | The shared look. Read [DESIGN.md](DESIGN.md) before changing it |
 | `crates/rune-win` | Shared Windows facts: processes, services, signatures, icons, elevation |
 
@@ -73,6 +74,29 @@ from memory when you close the file. Copies made on the way by the libraries and
 
 It never changes the Windows stores. Not yet: importing into them, revocation lists, OpenSSH keys, smart cards and other hardware keys.
 
+## RunePulse
+
+A task manager that remembers. It records every second while it's open, so you can click a spike and see what caused it.
+
+- **Programs**: by name, as a tree of who started what, or one by one. Processor, memory, reads and writes, graphics.
+- **Rewind**: click or drag the timeline, or use the left and right arrows. The whole list goes back to that second. Up to an hour, in memory only.
+- **One line that says how it's going**, and who's behind it.
+- **Climbing memory** is flagged after ten minutes of only going up (it needs at least five).
+- **Each program**: who signed it, what started it, its command line, services and loaded files. Suspend it, change its priority, use
+  efficiency mode, or end it with everything it started.
+- **Counters**: Performance Monitor's numbers, in sets that answer a question and say what's bad. Or watch any counter and save it as CSV.
+- **Services and Startup**: start, stop, turn on, turn off. The startup switches are the same ones Task Manager uses.
+- **In use?**: pick or drop a file to see who has it open.
+
+Keys: Ctrl+1 to 5 for the pages, Ctrl+F search, Left and Right to step through time, Ctrl+N back to now, Delete to end a program.
+
+**What the numbers mean.** Processor is the share of the whole PC's time, so it can differ from Task Manager, which counts extra speed.
+Memory is what a program has to itself. Reads and writes include files, network and pipes, because Windows only separates those for
+administrators. Graphics is the busiest engine.
+
+It sends nothing. Administrator rights are only needed to change Windows' own programs and services.
+Not yet: network use per program, users, history after it closes, and replacing Task Manager on Ctrl+Shift+Esc.
+
 ## Building
 
 On Windows with Rust (MSVC) and the Windows SDK: `cargo build --release`.
@@ -81,5 +105,5 @@ From Linux: install `gcc-mingw-w64-x86-64-posix` and the `x86_64-pc-windows-gnu`
 `tools/compile-shaders.ps1` once on a Windows PC, then
 `GPUI_SHADERS_DIR=/path/to/cso cargo build --release --target x86_64-pc-windows-gnu`.
 
-Tests: `cargo test -p runeflow --lib`, `cargo test -p runetrail --lib` and `cargo test -p runevault`. RuneVault's compare every
+Tests: `cargo test -p runeflow --lib`, `cargo test -p runetrail --lib`, `cargo test -p runepulse --lib` and `cargo test -p runevault`. RuneVault's compare every
 format with OpenSSL and Java's keytool, both ways, and need both installed.

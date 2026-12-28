@@ -6654,6 +6654,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "runepulse"
+version = "0.1.0"
+dependencies = [
+ "embed-resource",
+ "gpui-kit",
+ "image",
+ "rune-ui",
+ "rune-win",
+ "smallvec",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "runetrail"
 version = "0.1.0"
 dependencies = [
