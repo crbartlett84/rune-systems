@@ -1,0 +1,22 @@
+{
+  "is_default": true, "name": "Rune", "mode": "dark",
+  "font.size": 14, "radius": 8, "radius.lg": 14, "shadow": true,
+  "colors": {
+    "background": "#05060bb3", "foreground": "#f1f4fb", "border": "#ffffff17",
+    "accent.background": "#ffffff12", "accent.foreground": "#f1f4fb",
+    "muted.background": "#ffffff0d", "muted.foreground": "#98a2b8",
+    "primary.background": "#1f9dff", "primary.foreground": "#02101d", "primary.hover.background": "#4db3ff", "primary.active.background": "#0f86e4",
+    "secondary.background": "#ffffff12", "secondary.foreground": "#f1f4fb", "secondary.hover.background": "#ffffff1f", "secondary.active.background": "#ffffff29",
+    "danger.background": "#ff4d63", "danger.foreground": "#1c0206", "warning.background": "#ffd23f", "warning.foreground": "#1a1200",
+    "success.background": "#38e08b", "success.foreground": "#01180b", "info.background": "#1f9dff", "info.foreground": "#02101d",
+    "popover.background": "#11141dfa", "popover.foreground": "#f1f4fb", "overlay": "#020307b3",
+    "input.border": "#ffffff1f", "ring": "#1f9dff", "caret": "#1f9dff", "selection.background": "#1f9dff59",
+    "link": "#4db3ff", "link.hover": "#86cbff", "link.active": "#1f9dff",
+    "list.background": "#00000000", "list.hover.background": "#ffffff0d", "list.active.background": "#1f9dff24", "list.active.border": "#1f9dff",
+    "scrollbar.background": "#00000000", "scrollbar.thumb.background": "#ffffff2e", "scrollbar.thumb.hover.background": "#ffffff52",
+    "switch.background": "#ffffff26", "switch.thumb.background": "#f1f4fb",
+    "table.background": "#00000000", "table.head.background": "#ffffff0d", "table.head.foreground": "#98a2b8", "table.even.background": "#00000000",
+    "table.hover.background": "#ffffff0b", "table.active.background": "#1f9dff26", "table.active.border": "#1f9dff80", "table.row.border": "#ffffff0b",
+    "title_bar.background": "#00000000", "title_bar.border": "#00000000", "window.border": "#ffffff1f"
+  }
+}

@@ -1,0 +1,29 @@
+#!/usr/bin/env python3
+"""Linker for cross-building on Linux. binutils before 2.42 writes a 32-bit base
+relocation for every thread-local offset, which Windows then shifts at load and
+the program dies before main(). A 32-bit base relocation is never valid in a
+64-bit program, so after linking each one is turned into padding."""
+import os, struct, subprocess, sys
+r = subprocess.run(["x86_64-w64-mingw32-gcc-posix", *sys.argv[1:]])
+if r.returncode: sys.exit(r.returncode)
+args = sys.argv[1:]
+for a in list(args):
+    if a.startswith("@"): args += open(a[1:]).read().split()
+out = args[args.index("-o") + 1].strip('"')
+d = bytearray(open(out, "rb").read())
+pe = struct.unpack_from("<I", d, 0x3C)[0]
+if d[pe:pe + 4] != b"PE\0\0" or struct.unpack_from("<H", d, pe + 24)[0] != 0x20B: sys.exit("not a 64-bit Windows program: " + out)
+n, osz = struct.unpack_from("<H", d, pe + 6)[0], struct.unpack_from("<H", d, pe + 20)[0]
+rva, size = struct.unpack_from("<II", d, pe + 24 + 112 + 40)
+for i in range(n):
+    vs, va, rs, ro = struct.unpack_from("<IIII", d, pe + 24 + osz + 40 * i + 8)
+    if size and va <= rva < va + max(vs, rs): p = ro + rva - va; break
+else: sys.exit(0)
+end = p + size
+while p < end:
+    page, length = struct.unpack_from("<II", d, p)
+    if not length: break
+    for o in range(p + 8, p + length, 2):
+        if struct.unpack_from("<H", d, o)[0] >> 12 == 3: struct.pack_into("<H", d, o, 0)
+    p += length
+open(out, "wb").write(d)

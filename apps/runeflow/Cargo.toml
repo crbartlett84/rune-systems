@@ -1,0 +1,22 @@
+[package]
+name = "runeflow"
+description = "See which program owns every connection and listening port on this PC."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+default-run = "runeflow"
+
+[features]
+# Test builds only: lets the checks drive the real window. Never in a release.
+drive = ["gpui-kit/driver", "gpui-kit/driver-in-release"]
+
+[target.'cfg(windows)'.dependencies]
+rune-win = { path = "../../crates/rune-win" }
+rune-ui = { path = "../../crates/rune-ui" }
+image = { version = "0.25", default-features = false }
+smallvec = "1"
+gpui-kit = { version = "=1.2.0", default-features = false, features = ["gpui-pre", "component", "assets"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation","Win32_NetworkManagement_IpHelper","Win32_NetworkManagement_Ndis","Win32_NetworkManagement_Dns","Win32_Networking_WinSock","Win32_System_Console","Win32_System_Time","Win32_System_SystemInformation"] }
+
+[build-dependencies]
+embed-resource = "3"
