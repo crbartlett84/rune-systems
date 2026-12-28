@@ -1,0 +1,21 @@
+services:
+  runemill:
+    image: runemill          # built from this repository; see README.md
+    container_name: runemill
+    restart: unless-stopped
+    ports:
+      - "8420:8420"
+    environment:
+      PUID: 1000             # who the new files belong to; run "id" to see yours
+      PGID: 1000
+      TZ: Etc/UTC            # for working hours, such as Europe/London
+      # RUNEMILL_PASSWORD: something-long
+    volumes:
+      - ./config:/config
+      - /path/to/videos:/input
+      - /path/to/results:/output
+    # Intel or AMD graphics:
+    # devices:
+    #   - /dev/dri:/dev/dri
+    # NVIDIA graphics, with the NVIDIA Container Toolkit installed:
+    # gpus: all

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws the Rune family icon: python3 tools/make-icon.py fehu|raidho|algiz|perthro apps/runeflow/res/runeflow [sheet.png]"""
+"""Draws the Rune family icon: python3 tools/make-icon.py fehu|raidho|algiz|perthro|mannaz apps/runeflow/res/runeflow [sheet.png]"""
 import io, math, sys
 import cairocffi as c
 from PIL import Image, ImageFilter
@@ -20,9 +20,10 @@ def draw(n):
         x.set_source_rgb(*col); x.set_line_width(max(w * k, 1.6)); x.move_to(pts[0][0] * k, pts[0][1] * k)
         for p in pts[1:]: x.line_to(p[0] * k, p[1] * k)
         x.stroke()
-    stave = {"fehu": 96, "raidho": 88, "algiz": 128, "perthro": 80}[rune]
+    stave = {"fehu": 96, "raidho": 88, "algiz": 128, "perthro": 80, "mannaz": 72}[rune]
     def twigs(x):
-        if rune == "fehu": cut(x, EMBER, (100, 78), (184, 120)); cut(x, VOLT, (100, 136), (184, 178))
+        if rune == "mannaz": cut(x, EMBER, (72, 60), (184, 142)); cut(x, VOLT, (184, 60), (72, 142))
+        elif rune == "fehu": cut(x, EMBER, (100, 78), (184, 120)); cut(x, VOLT, (100, 136), (184, 178))
         elif rune == "perthro": cut(x, EMBER, (82, 58), (128, 106), (184, 56)); cut(x, VOLT, (82, 198), (128, 150), (184, 200))
         elif rune == "algiz": cut(x, EMBER, (124, 142), (60, 64)); cut(x, VOLT, (132, 142), (196, 64))
         else: cut(x, VOLT, (100, 134), (178, 208)); cut(x, EMBER, (90, 54), (168, 94), (90, 134))
@@ -31,6 +32,7 @@ def draw(n):
         for r, a in ((16, .9), (7, .55)):
             g = surface(n, twigs).filter(ImageFilter.GaussianBlur(r * k)); g.putalpha(g.getchannel("A").point(lambda v: int(v * a))); img.alpha_composite(g)
     img.alpha_composite(surface(n, twigs)); img.alpha_composite(surface(n, lambda x: cut(x, WHITE, (stave, 44), (stave, 212))))
+    if rune == "mannaz": img.alpha_composite(surface(n, lambda x: cut(x, WHITE, (184, 44), (184, 212))))
     return img
 rune, out = sys.argv[1:3]; im = {n: draw(n) for n in (16, 20, 24, 32, 40, 48, 64, 128, 256)}
 im[256].save(out + ".ico", sizes=[(n, n) for n in im], append_images=[im[n] for n in im if n != 256]); im[256].save(out + ".png")
