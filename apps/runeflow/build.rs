@@ -1,4 +1,4 @@
-//! Gives runeflow.exe its icon, version details and manifest.
+//! Gives runeflow.exe its icon and version details. GPUI supplies the manifest.
 fn main() {
     println!("cargo:rerun-if-changed=res");
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") { return; }
@@ -7,7 +7,6 @@ fn main() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("res");
     let at = |f: &str| dir.join(f).display().to_string().replace('\\', "/");
     let rc = format!(r#"1 ICON "{}"
-1 24 "{}"
 1 VERSIONINFO
 FILEVERSION {n},0
 PRODUCTVERSION {n},0
@@ -25,8 +24,8 @@ BEGIN
  END END
  BLOCK "VarFileInfo" BEGIN VALUE "Translation", 0x409, 0x4b0 END
 END
-"#, at("runeflow.ico"), at("runeflow.manifest"));
+"#, at("runeflow.ico"));
     let out = std::path::Path::new(&std::env::var("OUT_DIR").unwrap()).join("runeflow.rc");
     std::fs::write(&out, rc).unwrap();
-    embed_resource::compile_for(&out, ["runeflow"], embed_resource::NONE).manifest_required().unwrap();
+    embed_resource::compile_for(&out, ["runeflow"], embed_resource::NONE).manifest_optional().unwrap();
 }

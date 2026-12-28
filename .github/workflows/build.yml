@@ -1,0 +1,46 @@
+name: Build
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust
+        run: rustup toolchain install 1.101.0 --profile minimal && rustup default 1.101.0
+      - name: Test the engine
+        run: cargo test --locked -p runeflow --lib
+      - name: Build
+        run: cargo build --locked --release -p runeflow
+      - name: Compare with netstat
+        shell: pwsh
+        run: |
+          # The two tools can't read at the same instant, so allow a few tries.
+          foreach ($try in 1..8) {
+            $mine = & target\release\runeflow-cli.exe -a -c -n | ConvertFrom-Csv
+            $theirs = netstat -ano | Where-Object { $_ -match '^\s+(TCP|UDP)' }
+            $a = @($mine | ForEach-Object { "$($_.Protocol) $($_.Local -replace '%\d+\]',']') $($_.Remote -replace '%\d+\]',']') $($_.PID)" } | Sort-Object -Unique)
+            $b = @($theirs | ForEach-Object { $p = $_.Trim() -split '\s+'; if ($p[0] -eq 'TCP') { "TCP $($p[1] -replace '%\d+\]',']') $(if ($p[3] -ne 'LISTENING') { $p[2] -replace '%\d+\]',']' }) $($p[4])" } else { "UDP $($p[1] -replace '%\d+\]',']')  $($p[3])" } } | Sort-Object -Unique)
+            $diff = @(Compare-Object $a $b)
+            "try ${try}: RuneFlow $($a.Count), netstat $($b.Count), different $($diff.Count)"
+            if ($a.Count -gt 0 -and $diff.Count -eq 0) { exit 0 }
+            Start-Sleep 1
+          }
+          $diff | Format-Table -AutoSize | Out-String -Width 200
+          exit 1
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory RuneFlow | Out-Null
+          Copy-Item target\release\runeflow.exe, target\release\runeflow-cli.exe, LICENSE RuneFlow
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RuneFlow-windows-x64
+          path: RuneFlow
+          if-no-files-found: error
