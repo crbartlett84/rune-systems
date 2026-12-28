@@ -1,0 +1,24 @@
+[package]
+name = "runetrail"
+description = "Open any log. See every log on one timeline."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+# Test builds only: lets the checks drive the real window. Never in a release.
+drive = ["gpui-kit/driver", "gpui-kit/driver-in-release"]
+
+[dependencies]
+memchr = "2"
+regex = "1"
+serde_json = { version = "1", features = ["preserve_order"] }
+
+[target.'cfg(windows)'.dependencies]
+rune-win = { path = "../../crates/rune-win" }
+rune-ui = { path = "../../crates/rune-ui" }
+gpui-kit = { version = "=1.2.0", default-features = false, features = ["gpui-pre", "component", "assets"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Time", "Win32_System_Diagnostics_Debug", "Win32_System_LibraryLoader"] }
+
+[build-dependencies]
+embed-resource = "3"

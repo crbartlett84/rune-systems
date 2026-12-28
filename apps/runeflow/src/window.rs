@@ -621,7 +621,7 @@ impl Render for RuneFlow {
             .child(div().flex_1())
             .child(rail_button("pause", if self.paused { IconName::Play } else { IconName::Pause }, if self.paused { "Resume" } else { "Pause" }, false, cx.listener(|a, _, _, cx| { a.paused = !a.paused; cx.notify(); })));
         let bar = TitleBar::new().h(px(52.)).child(h_flex().w_full().h_full().gap(px(10.)).pl(px(8.))
-            .child(mark(24.)).child(div().w(px(150.)).text_size(px(15.)).font_weight(FontWeight::SEMIBOLD).child("RuneFlow"))
+            .child(mark(Rune::Fehu, 24.)).child(div().w(px(150.)).text_size(px(15.)).font_weight(FontWeight::SEMIBOLD).child("RuneFlow"))
             .child(div().flex_1())
             .child(div().w(px(440.)).flex_shrink(1.).min_w(px(200.)).occlude().child(Input::new(&self.search).cleanable(true).aria_label("Search").rounded_full().bg(sheen(0.055)).prefix(Icon::new(IconName::Search).size(px(15.)).text_color(hue(MUTED, 1.)))))
             .child(div().flex_1())

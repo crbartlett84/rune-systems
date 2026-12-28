@@ -6112,6 +6112,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "runetrail"
+version = "0.1.0"
+dependencies = [
+ "embed-resource",
+ "gpui-kit",
+ "memchr",
+ "regex",
+ "rune-ui",
+ "rune-win",
+ "serde_json",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "rust-embed"
 version = "8.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

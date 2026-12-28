@@ -16,7 +16,7 @@ pub const NEW: u32 = 0x38e08b;
 pub const CHANGED: u32 = 0xffd23f;
 pub const GONE: u32 = 0xff4d63;
 
-icon_assets!(ExtraIcons, [Activity, AppWindow, ArrowDownLeft, ArrowUpRight, Waypoints, EthernetPort, ClockFading, Pause, Play, FolderOpen, Copy, Search, ShieldAlert, ShieldCheck, TriangleAlert, Download, Trash, Unplug, CircleX, X, ArrowDown, ArrowUp, Globe, IdCard, Funnel]);
+icon_assets!(ExtraIcons, [Activity, AppWindow, ArrowDownLeft, ArrowUpRight, Waypoints, EthernetPort, ClockFading, Pause, Play, FolderOpen, Copy, Search, ShieldAlert, ShieldCheck, TriangleAlert, Download, Trash, Unplug, CircleX, X, ArrowDown, ArrowUp, Globe, IdCard, Funnel, FileText, FilePlus, Clock, ChevronUp, ChevronDown, ArrowDownToLine, Crosshair, FolderPlus]);
 /// The icons a Rune app carries: the component set plus ours.
 pub struct RuneAssets;
 impl AssetSource for RuneAssets {
@@ -81,14 +81,26 @@ fn stroke(w: &mut Window, width: f32, c: Hsla, pts: &[Point<Pixels>]) {
 /// One neon line: a wide faint pass under a thin bright one.
 fn neon(w: &mut Window, c: u32, pts: &[Point<Pixels>]) { stroke(w, 6., hue(c, 0.16), pts); stroke(w, 3.2, hue(c, 0.28), pts); stroke(w, 1.6, hue(c, 1.), pts); }
 
+/// Each app is named for a rune, cut in the same three colours.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Rune {
+    /// F, wealth that moves: RuneFlow.
+    Fehu,
+    /// R, the journey: RuneTrail.
+    Raidho,
+}
 /// The family mark: an upright stave with one branch in each colour. Runes were
 /// cut, so every line is straight.
-pub fn mark(side: f32) -> impl IntoElement {
+pub fn mark(rune: Rune, side: f32) -> impl IntoElement {
     canvas(|_, _, _| {}, move |b, _, w, _| {
         let at = |x: f32, y: f32| point(b.origin.x + px(x * side), b.origin.y + px(y * side));
         let k = side / 24.;
-        for (c, pts) in [(TEXT, vec![at(0.36, 0.06), at(0.36, 0.94)]), (EMBER, vec![at(0.36, 0.20), at(0.80, 0.42)]), (VOLT, vec![at(0.36, 0.52), at(0.80, 0.74)])] {
-            if c != TEXT { stroke(w, 6. * k, hue(c, 0.22), &pts); }
+        let cuts = match rune {
+            Rune::Fehu => [(EMBER, vec![at(0.36, 0.20), at(0.80, 0.42)]), (VOLT, vec![at(0.36, 0.52), at(0.80, 0.74)]), (TEXT, vec![at(0.36, 0.06), at(0.36, 0.94)])],
+            Rune::Raidho => [(VOLT, vec![at(0.36, 0.52), at(0.78, 0.92)]), (EMBER, vec![at(0.32, 0.10), at(0.74, 0.31), at(0.32, 0.52)]), (TEXT, vec![at(0.32, 0.06), at(0.32, 0.94)])],
+        };
+        for (c, pts) in cuts {
+            if c != TEXT { for (wide, a) in [(7.5, 0.05), (6., 0.07), (4.8, 0.09), (3.8, 0.12)] { stroke(w, wide * k, hue(c, a), &pts); } }
             stroke(w, 2.6 * k, hue(c, 1.), &pts);
         }
     }).size(px(side)).flex_shrink_0()

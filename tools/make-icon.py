@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws the Rune family icon: python3 tools/make-icon.py apps/runeflow/res/runeflow"""
+"""Draws the Rune family icon: python3 tools/make-icon.py fehu|raidho apps/runeflow/res/runeflow [sheet.png]"""
 import io, math, sys
 import cairocffi as c
 from PIL import Image, ImageFilter
@@ -16,18 +16,23 @@ def draw(n):
         tile(x); g = c.LinearGradient(n, 0, 0, n)
         for t, col in ((0, (.05, .17, .30)), (.5, (.035, .04, .07)), (1, (.24, .11, .04))): g.add_color_stop_rgb(t, *col)
         x.set_source(g); x.fill_preserve(); x.set_source_rgba(1, 1, 1, .24); x.set_line_width(max(1, 2.5 * k)); x.stroke()
-    def cut(x, a, b, col):
-        x.set_source_rgb(*col); x.set_line_width(max(w * k, 1.6)); x.move_to(a[0] * k, a[1] * k); x.line_to(b[0] * k, b[1] * k); x.stroke()
-    def twigs(x): cut(x, (100, 78), (184, 120), EMBER); cut(x, (100, 136), (184, 178), VOLT)
+    def cut(x, col, *pts):
+        x.set_source_rgb(*col); x.set_line_width(max(w * k, 1.6)); x.move_to(pts[0][0] * k, pts[0][1] * k)
+        for p in pts[1:]: x.line_to(p[0] * k, p[1] * k)
+        x.stroke()
+    stave = 96 if rune == "fehu" else 88
+    def twigs(x):
+        if rune == "fehu": cut(x, EMBER, (100, 78), (184, 120)); cut(x, VOLT, (100, 136), (184, 178))
+        else: cut(x, VOLT, (100, 134), (178, 208)); cut(x, EMBER, (90, 54), (168, 94), (90, 134))
     img = surface(n, back)
     if big:
         for r, a in ((16, .9), (7, .55)):
             g = surface(n, twigs).filter(ImageFilter.GaussianBlur(r * k)); g.putalpha(g.getchannel("A").point(lambda v: int(v * a))); img.alpha_composite(g)
-    img.alpha_composite(surface(n, twigs)); img.alpha_composite(surface(n, lambda x: cut(x, (96, 44), (96, 212), WHITE)))
+    img.alpha_composite(surface(n, twigs)); img.alpha_composite(surface(n, lambda x: cut(x, WHITE, (stave, 44), (stave, 212))))
     return img
-out = sys.argv[1]; im = {n: draw(n) for n in (16, 20, 24, 32, 40, 48, 64, 128, 256)}
+rune, out = sys.argv[1:3]; im = {n: draw(n) for n in (16, 20, 24, 32, 40, 48, 64, 128, 256)}
 im[256].save(out + ".ico", sizes=[(n, n) for n in im], append_images=[im[n] for n in im if n != 256]); im[256].save(out + ".png")
-if len(sys.argv) > 2:
+if len(sys.argv) > 3:
     sh = Image.new("RGB", (460, 270), (40, 44, 54)); X = 6
     for n in (256, 64, 48, 32, 16): sh.paste(im[n], (X, 7), im[n]); X += n + 8
-    sh.save(sys.argv[2])
+    sh.save(sys.argv[3])

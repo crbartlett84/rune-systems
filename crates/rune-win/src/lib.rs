@@ -2,6 +2,7 @@
 //! [`process::end`]; nothing here needs administrator rights to load.
 #![cfg(windows)]
 pub mod elevate;
+pub mod error;
 pub mod icon;
 pub mod process;
 pub mod service;
