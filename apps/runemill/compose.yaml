@@ -1,6 +1,9 @@
 services:
   runemill:
-    image: runemill          # built from this repository; see README.md
+    image: runemill
+    build:                   # builds it here the first time, about five minutes
+      context: ../..
+      dockerfile: apps/runemill/Dockerfile
     container_name: runemill
     restart: unless-stopped
     ports:

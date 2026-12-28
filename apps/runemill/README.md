@@ -14,13 +14,21 @@ from a web page, on a computer or a phone.
 
 ## Start it
 
+Open [compose.yaml](compose.yaml), put in your two folders, then from this folder:
+
+```sh
+docker compose up -d
+```
+
+The first time it builds itself, which takes about five minutes. Then open `http://your-server:8420`.
+
+Or without compose, from the top of the repository:
+
 ```sh
 docker build -f apps/runemill/Dockerfile -t runemill .
 docker run -d --name runemill -p 8420:8420 -e PUID=1000 -e PGID=1000 \
   -v ./config:/config -v /path/to/videos:/input -v /path/to/results:/output runemill
 ```
-
-Then open `http://your-server:8420`. There is a [compose.yaml](compose.yaml) too.
 
 | Setting | What it does | Unless you set it |
 |---|---|---|

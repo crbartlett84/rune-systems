@@ -18,6 +18,24 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Every format, both ways, against OpenSSL and keytool
         run: openssl version && keytool -version && cargo test --locked --profile quick -p runevault
+  runemill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust and ffmpeg
+        run: rustup toolchain install 1.101.0 --profile minimal && rustup default 1.101.0 && sudo apt-get update && sudo apt-get install -y ffmpeg
+      - uses: Swatinem/rust-cache@v2
+      - name: Test the rules
+        run: cargo test --locked -p runemill --lib
+      - name: Build the image
+        run: docker build -f apps/runemill/Dockerfile -t runemill . && docker create --name x runemill && docker cp x:/usr/local/bin/runemill runemill-linux-x64 && docker rm x
+      - name: Real videos, stops, restarts, passwords and permissions
+        run: sudo python3 apps/runemill/tests/mill.py ./runemill-linux-x64
+      - name: The image answers
+        run: docker run -d --name m -p 8420:8420 -e PUID=1000 -e PGID=1000 runemill && sleep 5 && curl -fsS localhost:8420/api/health && docker exec m ffmpeg -hide_banner -encoders | grep -E "h264_(nvenc|qsv|vaapi)"
+      - uses: actions/upload-artifact@v4
+        with: { name: RuneMill-linux-x64, path: runemill-linux-x64 }
   windows:
     runs-on: windows-latest
     timeout-minutes: 60
