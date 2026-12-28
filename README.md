@@ -6,6 +6,7 @@ Small, fast Windows tools with one look. Free and open source (GPL v3).
 |---|---|
 | `apps/runeflow` | **RuneFlow**: which program owns every connection and listening port on this PC |
 | `apps/runetrail` | **RuneTrail**: any log, or several on one timeline |
+| `apps/runevault` | **RuneVault**: certificates, keys and keystores, soonest to expire first |
 | `crates/rune-ui` | The shared look. Read [DESIGN.md](DESIGN.md) before changing it |
 | `crates/rune-win` | Shared Windows facts: processes, services, signatures, icons, elevation |
 
@@ -52,6 +53,26 @@ Not yet: Windows event logs (.evtx) and traces (.etl).
 
 A log that doesn't state its time zone is taken as this PC's time. Its "Clock" button switches it to UTC.
 
+## RuneVault
+
+Open files, whole folders and Windows' own certificate stores together, and see what expires next.
+
+- **Opens**: PEM, DER, PFX/P12 (old and new protection), JKS, JCEKS, P7B, signing requests, and keys as PKCS#8, PKCS#1 or SEC1,
+  with a password or without. The contents decide what a file is, never its name.
+- **Saves**: any of those certificates as PEM, DER, P7B, PFX or JKS, with the chain above them. That is also how to convert.
+- **Creates**: RSA, EC and Ed25519 keys with a certificate, a signing request or a CA, and signs requests with a CA you have open.
+- **Joins up**: a key in one file finds its certificate in another, even one your CA sends back a week later.
+- **Checks**: whether Windows trusts it and, when you ask, whether it's been revoked.
+
+Keys: Ctrl+O open, Ctrl+Shift+O folder, Ctrl+N create, Ctrl+S save as, Ctrl+click to pick several, Ctrl+F search, Ctrl+W close.
+
+**Private keys** are never shown. Saving one needs a password unless you say otherwise. RuneVault wipes its own copies of a key
+from memory when you close the file. Copies made on the way by the libraries and text boxes it uses may linger until it exits.
+
+**What it sends:** nothing, until you press "Check online". Windows then contacts the certificate's issuer.
+
+It never changes the Windows stores. Not yet: importing into them, revocation lists, OpenSSH keys, smart cards and other hardware keys.
+
 ## Building
 
 On Windows with Rust (MSVC) and the Windows SDK: `cargo build --release`.
@@ -60,4 +81,5 @@ From Linux: install `gcc-mingw-w64-x86-64-posix` and the `x86_64-pc-windows-gnu`
 `tools/compile-shaders.ps1` once on a Windows PC, then
 `GPUI_SHADERS_DIR=/path/to/cso cargo build --release --target x86_64-pc-windows-gnu`.
 
-Tests: `cargo test -p runeflow --lib` and `cargo test -p runetrail --lib`.
+Tests: `cargo test -p runeflow --lib`, `cargo test -p runetrail --lib` and `cargo test -p runevault`. RuneVault's compare every
+format with OpenSSL and Java's keytool, both ways, and need both installed.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws the Rune family icon: python3 tools/make-icon.py fehu|raidho apps/runeflow/res/runeflow [sheet.png]"""
+"""Draws the Rune family icon: python3 tools/make-icon.py fehu|raidho|algiz apps/runeflow/res/runeflow [sheet.png]"""
 import io, math, sys
 import cairocffi as c
 from PIL import Image, ImageFilter
@@ -20,9 +20,10 @@ def draw(n):
         x.set_source_rgb(*col); x.set_line_width(max(w * k, 1.6)); x.move_to(pts[0][0] * k, pts[0][1] * k)
         for p in pts[1:]: x.line_to(p[0] * k, p[1] * k)
         x.stroke()
-    stave = 96 if rune == "fehu" else 88
+    stave = {"fehu": 96, "raidho": 88, "algiz": 128}[rune]
     def twigs(x):
         if rune == "fehu": cut(x, EMBER, (100, 78), (184, 120)); cut(x, VOLT, (100, 136), (184, 178))
+        elif rune == "algiz": cut(x, EMBER, (124, 142), (60, 64)); cut(x, VOLT, (132, 142), (196, 64))
         else: cut(x, VOLT, (100, 134), (178, 208)); cut(x, EMBER, (90, 54), (168, 94), (90, 134))
     img = surface(n, back)
     if big:

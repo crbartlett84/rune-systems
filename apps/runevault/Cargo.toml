@@ -1,0 +1,37 @@
+[package]
+name = "runevault"
+description = "Every certificate, key and keystore in one place, soonest to expire first."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+# Test builds only: lets the checks drive the real window. Never in a release.
+drive = ["gpui-kit/driver", "gpui-kit/driver-in-release"]
+
+[dependencies]
+aes = "0.9"
+base64ct = { version = "1", features = ["alloc"] }
+cbc = { version = "0.2", features = ["alloc"] }
+des = "0.9"
+ed25519-dalek = { version = "3", features = ["zeroize"] }
+getrandom = { version = "0.4", features = ["sys_rng"] }
+md-5 = "0.11"
+p12-keystore = "0.4.4"
+p256 = "0.14"
+p384 = "0.14"
+p521 = "0.14"
+pkcs8 = { version = "0.11", features = ["encryption", "3des", "des-insecure", "sha1-insecure", "std", "getrandom"] }
+rand_core = "0.10"
+rsa = { version = "0.10", features = ["pkcs1v15"] }
+sha1 = "0.11"
+sha2 = "0.11"
+zeroize = "1"
+
+[target.'cfg(windows)'.dependencies]
+rune-win = { path = "../../crates/rune-win" }
+rune-ui = { path = "../../crates/rune-ui" }
+gpui-kit = { version = "=1.2.0", default-features = false, features = ["gpui-pre", "component", "assets"] }
+
+[build-dependencies]
+embed-resource = "3"

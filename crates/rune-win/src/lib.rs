@@ -1,6 +1,7 @@
 //! Windows facts shared by every Rune app. Read-only except for [`elevate`] and
 //! [`process::end`]; nothing here needs administrator rights to load.
 #![cfg(windows)]
+pub mod certs;
 pub mod elevate;
 pub mod error;
 pub mod icon;
