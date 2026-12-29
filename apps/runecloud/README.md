@@ -153,7 +153,7 @@ Turns something you've been asked to do into a draft someone can review.
 
 RuneCloud can't merge or approve a pull request. Once it's merged, your pipeline applies it, or you can run it from Changes.
 
-**When Terraform isn't the answer**, like restarting a server, you get a PowerShell or Azure CLI script with a dry run, how to undo it, and what Terraform won't match afterwards. RuneCloud points out anything that deletes, changes access or skips a question. It never runs the script. It opens Cloud Shell for you to paste it into.
+**When Terraform isn't the answer**, like restarting a server, you get a PowerShell or Azure CLI script with a dry run, how to undo it, and what Terraform won't match afterwards. RuneCloud points out anything that deletes, changes access or skips a question. You can paste it into Cloud Shell, or read it over and run a PowerShell one from Changes.
 
 **The change log** keeps what was proposed, what the plan said, who approved it and how it ended, and copies as a table.
 
@@ -180,6 +180,21 @@ Carries out a Terraform change, with nothing hidden. Off until you turn on **Let
 **It won't run** if a pipeline already applies the repo (you can say it doesn't cover that folder), if the code has nowhere to keep its state, if it couldn't read all the code, or if the audit log can't be written. If your rules say stop, you have to write down why it should go ahead. A model can't approve or run anything.
 
 **Undoing isn't guaranteed.** Reverting the code makes a destroyed thing again, but not what was in it. Check the backup first.
+
+### Scripts
+
+A PowerShell script drafted in Tasks goes through the same steps. **Read it over and run it here** takes it to Changes.
+
+![A script that restarted a machine: each step done, what it said, and nothing else different](docs/script.webp)
+
+- **PowerShell itself says what's in the script.** RuneCloud won't run one that signs in or switches subscription, reads out keys, calls the internet, writes files, starts other programs, or runs something whose name isn't written out. You still can, in the terminal.
+- **The dry run** is only done if every command in it can only look.
+- **What the script names is read before and after.** If any of it has changed since you approved, nothing runs. Afterwards you see which settings are different.
+- **It goes one step at a time** and stops at the first that fails. Stop lets the step it's on finish.
+- If the script names nothing in the inventory, RuneCloud says so, because it can't show what changed.
+- Bash scripts can't be run here. With "Ask for a second person" on, no script can, because there's no pull request for someone to approve.
+
+Azure PowerShell has a sign-in of its own. RuneCloud checks that it's the same person before it runs anything.
 
 ### Production
 

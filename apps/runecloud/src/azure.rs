@@ -82,6 +82,12 @@ impl Az {
         Answer::some(all, Trouble::new(How::Failed, "There were too many pages."))
     }
     pub fn arm(&self, path: &str) -> Answer<Value> { self.list(ARM, &self.arm, path, None) }
+    /// One thing as it is right now, from the service that looks after it. The search index can be a minute behind.
+    pub fn one(&self, id: &str) -> Result<Value, Trouble> {
+        let p: Vec<&str> = id.split('/').collect(); let get = |path: String| self.call(ARM, &format!("{}{path}", self.arm), None); if p.len() < 9 { return get(format!("{id}?api-version=2021-04-01")).map_err(gone); } let (ns, kind) = (p[6], p[7..].iter().step_by(2).copied().collect::<Vec<_>>().join("/")); let v = get(format!("/subscriptions/{}/providers/{ns}?api-version=2021-04-01", p[2]))?;
+        let of: Vec<&str> = v["resourceTypes"].as_array().into_iter().flatten().find(|t| t["resourceType"].as_str().is_some_and(|t| t.eq_ignore_ascii_case(&kind))).and_then(|t| t["apiVersions"].as_array()).into_iter().flatten().filter_map(Value::as_str).collect(); let Some(ver) = of.iter().find(|v| !v.contains("preview")).or(of.first()) else { return Err(Trouble::new(How::Failed, format!("Azure doesn't say how to read a {kind}."))) };
+        let more = if kind.eq_ignore_ascii_case("virtualMachines") { "&$expand=instanceView" } else { "" }; get(format!("{id}?api-version={ver}{more}")).map_err(gone)
+    }
     /// Asks whether things could move to another group. Nothing if they could, or every reason they can't. Nothing is moved.
     pub fn would_move(&self, group: &str, ids: &[String], into: &str, stop: &std::sync::atomic::AtomicBool) -> Result<Option<Vec<(String, String)>>, Trouble> {
         let mut url = format!("{}{group}/validateMoveResources?api-version=2021-04-01", self.arm); let mut asked = false; let odd = || Trouble::new(How::Failed, "The answer made no sense, so Azure's word isn't known."); let began = std::time::Instant::now();
@@ -149,6 +155,7 @@ impl Az {
 }
 impl Default for Az { fn default() -> Self { Self::new() } }
 
+fn gone(t: Trouble) -> Trouble { if t.why.contains("NotFound") || t.why.contains("not found") || t.why.contains("not be found") || t.why.contains("404") { Trouble::new(t.how, "It isn't there any more.") } else { t } }
 pub fn unreached(e: ureq::Error) -> Trouble {
     use std::io::ErrorKind::*;
     match e {

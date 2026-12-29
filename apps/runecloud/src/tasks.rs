@@ -1,7 +1,7 @@
 //! Turning a task into a change someone can review.
 //!
 //! A model drafts it. RuneCloud checks the draft itself, can try a plan, and can open a draft pull request, but only with
-//! a `Leave`, which exists only while the person has turned proposing on. Nothing here applies, merges or runs a script.
+//! a `Leave`, which exists only while the person has turned proposing on. Nothing here applies, merges or runs a script. Running one is in script.rs, after a person has approved it.
 use crate::{answer::{How, Ledger, Read, Spot, Trouble}, ask, plan::{self, Plan, secretive}, repos::{Git, Leave, Repo}, rules::Rules, tools::{self, Kind}, watch::words};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -89,6 +89,8 @@ Answer with one JSON object and nothing else:
 
 Use Terraform whenever the thing is, or should be, in their Terraform. Use a script only for something Terraform can't do or shouldn't, like a one-off action. Use neither when the task isn't about changing Azure.
 
+Prefer PowerShell for a script, because RuneCloud can run that after a person approves it. It runs one top-level statement at a time and stops at the first that fails. So keep each action a statement of its own, stop with throw and never with return or exit, and define no functions. Name things as they're written in the data, not built up from parts. Give every Azure CLI command its --subscription. Don't sign in, switch subscription, write files, call the internet or read out keys.
+
 Match how their code is already written: the same names, tags, layout, modules and versions. Change as little as you can. Copy \"find\" exactly, spaces and all, long enough to be there only once. Don't touch text that says (hidden). Never write a password, key or token. Don't add provisioners, external data sources, or providers and modules they don't already use, unless the task can't be done without one, and then say so in \"why\". Don't change pipelines. Keep to their rules. Prefer private access.
 
 If you have questions, still draft what you can. Never say a change is safe or approved. Names like vault-3 or public-ip-2 are stand-ins for real ones, so use them exactly as they are.";
@@ -154,7 +156,7 @@ fn read_by_terraform(s: &str, path: &str) -> Result<(), String> {
 }
 pub(crate) fn errors(s: &str) -> String { let low = s.to_lowercase(); if (["unable to build authorizer", "invalid azure client", "could not configure azurecli", "please run 'az login'", "building account"]).iter().any(|w| low.contains(w)) { return "It couldn't sign in to Azure. Terraform uses the Azure CLI's sign-in, so check Setup, or let your pipeline make the plan.".into(); } if low.contains("subscription_id") && low.contains("required") { return "The code doesn't say which subscription to use. Choose one above and plan again.".into(); } let l: Vec<&str> = s.lines().map(|l| l.trim_matches(['│', '╷', '╵', ' '])).filter(|l| !l.is_empty()).collect(); let from = l.iter().position(|l| l.starts_with("Error")).unwrap_or(0); let o: String = l.iter().skip(from).take(8).copied().collect::<Vec<_>>().join(" ").chars().take(700).collect(); if o.is_empty() { "It gave no reason.".into() } else { o } }
 
-/// What stands out in a script. RuneCloud never runs one.
+/// What stands out in a script.
 pub fn script(s: &Script) -> Vec<Worry> {
     let mut o = vec![]; let mut say = |stop: bool, text: String| o.push(Worry { stop, text }); let low = s.code.to_lowercase(); let find = |f: &dyn Fn(&str) -> bool| s.code.lines().map(str::trim).filter(|l| !l.starts_with('#')).find(|l| f(&l.to_lowercase())).map(|l| l.chars().take(140).collect::<String>());
     if let Some(l) = find(&|l| l.contains("remove-az") || l.starts_with("az ") && (l.contains(" delete") || l.contains(" purge"))) { say(false, format!("It deletes something: {l}")); } if let Some(l) = find(&|l| l.contains("roleassignment") || l.contains("role assignment create")) { say(false, format!("It changes who has access: {l}")); } if let Some(l) = find(&|l| l.contains("invoke-expression") || l.contains("iex ") || l.contains("| sh") || l.contains("| bash") || l.contains("downloadstring")) { say(true, format!("It runs code from somewhere else: {l}")); }
@@ -232,7 +234,7 @@ pub fn ready(s: &str, x: &Task, h: Option<&Shelf>, mut swaps: Option<&mut ask::S
     #[test] fn plain_errors() { assert!(errors("Error: Invalid Azure Client Secret Auth").contains("check Setup")); assert!(errors("Error: `subscription_id` is a required provider property").contains("Choose one")); assert_eq!(errors("\u{2577}\n\u{2502} Error: No value for required variable\n\u{2502} \n"), "Error: No value for required variable"); }
     #[test] fn differences() { let d = diff("a\nb\nc\nd\ne\nf\ng\nh\ni", "a\nb\nc\nd\nE\nf\ng\nh\ni"); assert_eq!(d.iter().flatten().filter(|l| l.0 != Mark::Same).map(|l| l.1.as_str()).collect::<Vec<_>>(), ["e", "E"]); assert_eq!(d.iter().flatten().count(), 8); assert_eq!(diff("", "x\ny").len(), 2); assert!(diff("a", "a").is_empty()); }
     #[test] fn plans_a_draft_for_real() {
-        if tools::command(Kind::Terraform).is_none() { return; } let h = shelf(); let no = AtomicBool::new(false); let c = apply(&h, &[edit("infra/main.tf", "\"two\"", "\"due\""), new("infra/c.tf", "variable \"size\" {}\nresource \"terraform_data\" \"c\" {\n  input = var.size\n}")]).unwrap(); let before = std::fs::read_dir(std::env::temp_dir()).unwrap().count(); let run = |v, s: &AtomicBool| try_plan(&h, &c, "infra", v, None, &Rules::default(), &[], s, |_| {}); let p = run(Some("infra/dev.tfvars"), &no).unwrap(); assert_eq!(p.count(plan::Act::Create), 3); let e = run(None, &no).unwrap_err(); assert!(e.contains("size"), "{e}"); assert_eq!(run(None, &AtomicBool::new(true)).unwrap_err(), "Terraform couldn't get ready. Stopped."); assert_eq!(std::fs::read_dir(std::env::temp_dir()).unwrap().count(), before);
+        if tools::command(Kind::Terraform).is_none() { return; } let h = shelf(); let no = AtomicBool::new(false); let c = apply(&h, &[edit("infra/main.tf", "\"two\"", "\"due\""), new("infra/c.tf", "variable \"size\" {}\nresource \"terraform_data\" \"c\" {\n  input = var.size\n}")]).unwrap(); let mine = || { let p = format!("runecloud-{}-", std::process::id()); std::fs::read_dir(std::env::temp_dir()).unwrap().flatten().filter(|f| f.file_name().to_string_lossy().starts_with(&p)).count() }; let before = mine(); let run = |v, s: &AtomicBool| try_plan(&h, &c, "infra", v, None, &Rules::default(), &[], s, |_| {}); let p = run(Some("infra/dev.tfvars"), &no).unwrap(); assert_eq!(p.count(plan::Act::Create), 3); let e = run(None, &no).unwrap_err(); assert!(e.contains("size"), "{e}"); assert_eq!(run(None, &AtomicBool::new(true)).unwrap_err(), "Terraform couldn't get ready. Stopped."); assert_eq!(mine(), before);
         let bad = apply(&h, &[new("infra/x.tf", "data \"external\" \"x\" {\n  program = [\"x\"]\n}")]).unwrap(); assert!(try_plan(&h, &bad, "infra", None, None, &Rules::default(), &[], &no, |_| {}).unwrap_err().contains("won't run"));
     }
 }

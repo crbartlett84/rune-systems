@@ -14,6 +14,7 @@ pub mod price;
 pub mod repos;
 pub mod request;
 pub mod rules;
+pub mod script;
 pub mod snaps;
 pub mod tasks;
 pub mod term;

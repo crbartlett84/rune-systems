@@ -25,7 +25,7 @@ pub fn old(days: &[Day], today: &str) -> Vec<String> { let Ok(t) = today.parse::
 #[derive(Debug, Clone, Default, PartialEq)] pub struct Diff { pub from: Day, pub to: Day, pub new: Vec<Moved>, pub gone: Vec<Moved>, pub changed: Vec<Moved>, /** Not in the older one, which couldn't see there. */ pub shown: Vec<Moved>, /** Not in the newer one, which can't. */ pub hidden: Vec<Moved>, pub same: usize }
 fn blindfold(s: &Snap, x: &Thing) -> bool { !s.subs.iter().any(|(i, _)| *i == x.sub) || s.unread.iter().any(|(w, id)| w == "Resources" && id == "resources" || w == "Subscriptions" || id.starts_with(&format!("/subscriptions/{}", x.sub))) }
 /// Settings laid flat. A list of named things goes by their names, so putting them in another order isn't a change.
-fn flat(v: &Value) -> BTreeMap<String, String> {
+pub(crate) fn flat(v: &Value) -> BTreeMap<String, String> {
     fn go(v: &Value, at: String, o: &mut BTreeMap<String, String>) { match v { Value::Object(m) => for (k, x) in m { go(x, if at.is_empty() { k.clone() } else { format!("{at}.{k}") }, o); }, Value::Array(a) if a.iter().all(|x| !x.is_object() && !x.is_array()) => { let mut l: Vec<String> = a.iter().map(show).collect(); l.sort(); if !l.is_empty() { o.insert(at, l.join(", ")); } } Value::Array(a) => for (i, x) in a.iter().enumerate() { let k = x["name"].as_str().map(String::from).or_else(|| x["id"].as_str().and_then(|i| i.rsplit('/').next()).map(String::from)).unwrap_or_else(|| i.to_string()); go(x, format!("{at}[{k}]"), o); }, Value::Null => {} x => { o.insert(at, show(x)); } } }
     fn show(v: &Value) -> String { v.as_str().map_or_else(|| v.to_string(), String::from) }
     let mut o = BTreeMap::new(); go(v, String::new(), &mut o); o
