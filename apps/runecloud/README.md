@@ -249,6 +249,31 @@ It doesn't take off locks, register services, undo peerings or give access again
 
 What can move comes from [Azure resource types for move operations](https://learn.microsoft.com/azure/azure-resource-manager/management/move-support-resources) by Microsoft, used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and turned into a list.
 
+## Reports
+
+![The monthly summary: what it cost, where the month is heading, and what needs attention, with an opening written above it](docs/report.webp)
+
+Ctrl+E. Five reports, each written for the person who'll read it. Save one as Word, or as a web page that opens offline and
+prints. RuneCloud sends nothing to anyone.
+
+| Report | For | What's in it |
+|---|---|---|
+| **Monthly summary** | The people you report to | What it cost and where the month is heading, what needs attention and what to do about it, and what's different since the month began |
+| **Savings** | Whoever pays, and each owner | What nothing seems to use, by owner, and about what it costs a month |
+| **Audit pack** | Auditors and security | Changes RuneCloud carried out and who approved them, changes made by hand, what's open to the internet, secrets that end, machines without a backup, and the audit log |
+| **Change record** | The change board, afterwards | What was approved, what happened to each thing, and what the check afterwards found |
+| **Move readiness** | The people whose things move | Whether it would work, what to do first, and who to tell |
+
+Every report about Azure ends with **what it doesn't show**: each place RuneCloud couldn't read, and whether someone has
+looked into it. If costs or backups couldn't be read, it says that, and not that there are none. The audit pack isn't a
+review of who has access.
+
+You can write an opening, or have your model draft one. You see exactly what goes to it first. The figures in the report
+come from RuneCloud, never from a model, and a number in the opening that isn't in the report is pointed out.
+
+The summary of a month compares the snapshots nearest its start and end, so it needs RuneCloud to have been used in that
+month.
+
 ## Terminal
 
 Off until you turn it on in Settings. Ctrl+` opens and hides it, and what's running carries on while it's hidden. It opens PowerShell 7 if it's here, Windows PowerShell or Command Prompt.
