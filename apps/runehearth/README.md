@@ -24,7 +24,7 @@ Set your time zone in [compose.yaml](compose.yaml), then from this folder:
 docker compose up -d
 ```
 
-The first time it builds itself, which takes about five minutes. Open `http://your-server:8430` and set up your
+The first time it builds itself, which takes up to ten minutes. Open `http://your-server:8430` and set up your
 account straight away: until the first person has, anyone who can open the page could.
 
 | Setting | What it does | Unless you set it |

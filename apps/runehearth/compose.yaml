@@ -1,7 +1,7 @@
 services:
   runehearth:
     image: runehearth
-    build:                   # builds it here the first time, about five minutes
+    build:                   # builds it here the first time, up to ten minutes
       context: ../..
       dockerfile: apps/runehearth/Dockerfile
     container_name: runehearth
