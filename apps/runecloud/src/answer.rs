@@ -67,6 +67,8 @@ impl Ledger {
         let key = s.key(); self.owed.retain(|o| o.key() != key); let (how, why) = t.map_or((None, String::new()), |t| (Some(t.how), t.why)); self.reads.retain(|r| r.key != key);
         self.reads.push(Read { key, what: s.what, name: s.name, id: s.id, sub: s.sub, count, how, why, fix: s.fix });
     }
+    /// Whether something has already gone wrong here.
+    pub fn bad(&self, what: &str, id: &str) -> bool { self.reads.iter().any(|r| r.what == what && r.id == id.to_lowercase() && r.how.is_some()) }
     pub fn close(mut self) -> Vec<Read> { for s in std::mem::take(&mut self.owed) { self.note(s, Trouble::new(How::Failed, "It was never asked. That's a fault in RuneCloud.")); } self.reads }
 }
 

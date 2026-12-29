@@ -1,5 +1,5 @@
 //! Reads a Terraform plan and says what it would really do.
-use crate::tools::{self, Kind};
+use crate::{price::{Bill, Need, need}, tools::{self, Kind}};
 use crate::rules::{Block, Rules, fits, ports_ok};
 use serde_json::Value;
 use std::{fmt::Write as _, path::Path};
@@ -11,8 +11,8 @@ impl Level { pub fn word(self) -> &'static str { match self { Level::Stop => "St
 #[derive(Debug, Clone, PartialEq)] pub struct Flag { pub level: Level, pub address: String, pub text: String }
 /// One setting, before and after.
 #[derive(Debug, Clone, PartialEq)] pub struct Line { pub path: String, pub was: Option<String>, pub now: Option<String>, /** This setting is why it has to be replaced. */ pub forces: bool }
-#[derive(Debug, Clone, PartialEq)] pub struct Item { pub act: Act, pub address: String, pub from: Option<String>, pub kind: String, pub name: String, pub why: String, pub lines: Vec<Line>, /** Only tags change. */ pub noise: bool, pub made_first: bool }
-#[derive(Debug, Clone, Default, PartialEq)] pub struct Plan { pub file: String, pub version: String, pub at: String, pub items: Vec<Item>, /** Changed outside Terraform since last time. */ pub drift: Vec<Item>, pub outputs: Vec<(String, String)>, pub flags: Vec<Flag>, pub same: usize, pub rules: String }
+#[derive(Debug, Clone, PartialEq)] pub struct Item { pub act: Act, pub address: String, pub from: Option<String>, pub kind: String, pub name: String, pub why: String, pub lines: Vec<Line>, /** Only tags change. */ pub noise: bool, pub made_first: bool, /** What it takes to price it, before and after. */ pub needs: (Need, Need) }
+#[derive(Debug, Clone, Default, PartialEq)] pub struct Plan { pub file: String, pub version: String, pub at: String, pub items: Vec<Item>, /** Changed outside Terraform since last time. */ pub drift: Vec<Item>, pub outputs: Vec<(String, String)>, pub flags: Vec<Flag>, pub same: usize, pub rules: String, /** What it does to the bill, once that's been looked up. */ pub bill: Option<Bill> }
 
 /// Opens a plan saved as JSON, or a saved plan file by way of `terraform show`.
 pub fn open(p: &Path, rules: &Rules, ranges: &[(String, String)]) -> Result<Plan, String> {
@@ -89,8 +89,9 @@ fn item(r: &Value) -> Item {
     let act = match a.as_slice() { ["delete"] => Act::Destroy, ["delete", "create"] | ["create", "delete"] => Act::Replace, ["create"] => Act::Create, ["update"] => Act::Change, ["read"] => Act::Read, ["forget"] => Act::Forget, ["no-op"] if !c["importing"].is_null() => Act::Import, ["no-op"] if from.is_some() => Act::Move, ["no-op"] => Act::Read, _ => Act::Unknown };
     let kind = s(&r["type"]).to_string(); let l = if act == Act::Destroy || act == Act::Forget { vec![] } else { lines(c) }; let noise = act == Act::Change && !l.is_empty() && l.iter().all(|l| l.path == "tags" || l.path == "tags_all" || l.path.starts_with("tags, ") || l.path.starts_with("tags_all, "));
     let why = match s(&r["action_reason"]) { "replace_because_tainted" => "Terraform marked it as broken", "replace_because_cannot_update" => "This setting can't be changed in place", "replace_by_request" => "Someone asked for it to be replaced", "delete_because_no_resource_config" => "It's no longer in the code", "delete_because_no_module" => "Its module is no longer in the code", "delete_because_wrong_repetition" => "The code now makes it a different way (count or for_each)", "delete_because_count_index" => "The count went down", "delete_because_each_key" => "Its key is no longer in for_each", _ => "" };
+    let (k, azapi) = (plain_kind(r), kind.starts_with("azapi_")); let side = |v: &Value, u: &Value| match need(&k, v, u) { Need::Parts(..) if azapi => need("azapi_resource", v, u), n => n }; let needs = (side(&c["before"], &Value::Null), side(&c["after"], &c["after_unknown"]));
     let name = [&c["after"]["name"], &c["before"]["name"]].into_iter().find_map(Value::as_str).unwrap_or(s(&r["name"])).to_string(); let mut why = why.to_string(); if r["deposed"].is_string() { why = "An old copy left from an earlier replace".into(); }
-    Item { act, address: s(&r["address"]).into(), from, kind, name, why, lines: l, noise, made_first: a.first() == Some(&"create") }
+    Item { act, address: s(&r["address"]).into(), from, kind, name, why, lines: l, noise, made_first: a.first() == Some(&"create"), needs }
 }
 
 /// The azurerm name for something made with azapi, so one rule covers both.
@@ -181,6 +182,7 @@ impl Plan {
         let mut o = String::new(); let list = |o: &mut String, t: &str, a: Act| { let v: Vec<&Item> = self.items.iter().filter(|i| i.act == a && !i.noise).collect(); if v.is_empty() { return; } writeln!(o, "\n{t} ({})", v.len()).ok(); for i in v { let forced: Vec<&str> = i.lines.iter().filter(|l| l.forces).map(|l| l.path.as_str()).collect(); let what = if a == Act::Change { format!(": {}", names(&i.lines)) } else if !forced.is_empty() { format!(", because of {}", forced.join("; ")) } else if !i.why.is_empty() { format!(" ({})", i.why.to_lowercase()) } else { String::new() }; writeln!(o, "- {} [{}]{what}", i.name, i.address).ok(); } };
         writeln!(o, "What this change does\n{}", self.sum()).ok(); for (t, a) in [("Destroyed", Act::Destroy), ("Replaced (destroyed, then made again)", Act::Replace), ("No longer managed", Act::Forget), ("Not understood", Act::Unknown), ("Changed in place", Act::Change), ("Created", Act::Create), ("Brought under Terraform", Act::Import), ("Renamed in the code only", Act::Move)] { list(&mut o, t, a); }
         let n = self.items.iter().filter(|i| i.noise).count(); if n > 0 { writeln!(o, "\nTags only: {n}").ok(); }
+        if let Some(b) = &self.bill { write!(o, "\nCost\n{}", b.text()).ok(); }
         writeln!(o, "\nRisks").ok(); if self.flags.is_empty() { writeln!(o, "Nothing in the plan breaks the rules it was checked against ({}).", self.rules).ok(); } for f in &self.flags { writeln!(o, "- {}: {}{}", f.level.word(), if f.address.is_empty() { String::new() } else { format!("{}. ", f.address) }, f.text).ok(); }
         writeln!(o, "\nTo undo it").ok(); if self.count(Act::Create) + self.count(Act::Change) + self.count(Act::Import) + self.count(Act::Move) > 0 { writeln!(o, "- Revert the commit, plan again, and check the new plan only takes back what's listed here.").ok(); } if self.count(Act::Destroy) + self.count(Act::Replace) > 0 { writeln!(o, "- Reverting makes the destroyed things again, but empty. Confirm a backup or restore path for each before applying.").ok(); } if self.count(Act::Forget) > 0 { writeln!(o, "- Bring back anything let go with terraform import.").ok(); }
         writeln!(o, "- Apply the saved plan file itself, so nothing else can slip in between review and apply.").ok();

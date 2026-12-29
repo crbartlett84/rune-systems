@@ -1,6 +1,6 @@
 # RuneCloud
 
-What's in Azure, what's there that you can't see, and what a Terraform plan would really do. For Windows. Run
+What's in Azure, what's there that you can't see, what it costs, and what a Terraform plan would really do. For Windows. Run
 `RuneCloud.exe`; there's nothing to install for the app itself. **It only reads.** It has no way to change Azure or to
 apply a plan.
 
@@ -38,12 +38,31 @@ changes. If a role waiting in PIM would fix it, RuneCloud says which.
 
 It can't list a thing that nothing mentions and that Azure doesn't show you.
 
+## Costs
+
+After the inventory, RuneCloud asks what each subscription has cost this month and last. It shows the month so far, where
+it's heading, each day, and the total by subscription, service, resource group, resource or tag. It lists what went up,
+your budgets, and what looks paid for and not used: disks nothing is attached to, addresses nothing uses, VMs that were shut
+down without being released, empty app service plans, NAT gateways and load balancers with nothing behind them, cut-off
+private endpoints, and snapshots older than 90 days. **Copy as a table** pastes into Excel.
+
+- You need the Cost Management Reader role, or Reader. With an Enterprise or Customer Agreement, a billing administrator
+  also has to let Azure users see charges. A subscription whose costs can't be read is a blind spot, and the total says so.
+- Azure's costs run a day or two behind, so comparisons stop two days ago. Azure also limits how fast it answers, so many
+  subscriptions take a few minutes.
+- These are charges before tax and credits, as Azure shows them. Different currencies are never added together.
+
 ## Plan
 
 Open a saved plan, or drop one on the window. `terraform plan -out=plan.tfplan` makes one, and so does `tofu`. The output of `terraform show -json plan.tfplan` works without Terraform.
 
 You get what's destroyed or replaced first, with the setting that forces it, then everything else. Changes that only touch
-tags are folded away. **Copy the change record** gives you text for a ticket. Values Terraform marks as secret, and
+tags are folded away. **Copy the change record** gives you text for a ticket. It also says what the plan does to the monthly bill, from Azure's public price list. That covers virtual machines, disks,
+public addresses, app service plans, firewalls, Bastion, NAT, VPN and application gateways, load balancers and private
+endpoints. Anything charged by use, or that it has no price for, is named rather than left out. Only sizes and regions are
+sent, without your sign-in.
+
+Values Terraform marks as secret, and
 settings with names like password or key, are hidden everywhere.
 
 ## Your rules
@@ -67,14 +86,14 @@ With `inbound_ports`, only those ports may be opened, whoever they're opened to.
 
 ## In a pipeline
 
-`runecloud-check` does the same check without a window, on Windows and Linux. It never contacts Azure.
+`runecloud-check` does the same check without a window, on Windows and Linux. It never contacts your Azure.
 
 ```yaml
 - run: terraform plan -out=plan.tfplan && terraform show -json plan.tfplan > plan.json
 - run: ./runecloud-check plan.json --rules rules.json >> "$GITHUB_STEP_SUMMARY"
 ```
 
-It ends with 1 if something breaks a rule and 2 if the plan couldn't be read. `--strict` also ends with 1 for anything
+Add `--prices USD`, or your own currency, for the cost. It ends with 1 if something breaks a rule and 2 if the plan couldn't be read. `--strict` also ends with 1 for anything
 that couldn't be checked. `plan.json` can hold secrets, so don't keep it as an artifact.
 
 ## What it leaves on the PC
