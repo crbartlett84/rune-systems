@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws the Rune family icon: python3 tools/make-icon.py fehu|raidho|algiz|perthro|mannaz|berkano apps/runeflow/res/runeflow [sheet.png]"""
+"""Draws the Rune family icon: python3 tools/make-icon.py fehu|raidho|algiz|perthro|mannaz|berkano|tiwaz apps/runeflow/res/runeflow [sheet.png]"""
 import io, math, sys
 import cairocffi as c
 from PIL import Image, ImageFilter
@@ -20,9 +20,10 @@ def draw(n):
         x.set_source_rgb(*col); x.set_line_width(max(w * k, 1.6)); x.move_to(pts[0][0] * k, pts[0][1] * k)
         for p in pts[1:]: x.line_to(p[0] * k, p[1] * k)
         x.stroke()
-    stave = {"fehu": 96, "raidho": 88, "algiz": 128, "perthro": 80, "mannaz": 72, "berkano": 92}[rune]
+    stave = {"fehu": 96, "raidho": 88, "algiz": 128, "perthro": 80, "mannaz": 72, "berkano": 92, "tiwaz": 128}[rune]
     def twigs(x):
         if rune == "berkano": cut(x, EMBER, (92, 52), (172, 90), (92, 128)); cut(x, VOLT, (92, 128), (172, 166), (92, 204))
+        elif rune == "tiwaz": cut(x, EMBER, (124, 52), (62, 118)); cut(x, VOLT, (132, 52), (194, 118))
         elif rune == "mannaz": cut(x, EMBER, (72, 60), (184, 142)); cut(x, VOLT, (184, 60), (72, 142))
         elif rune == "fehu": cut(x, EMBER, (100, 78), (184, 120)); cut(x, VOLT, (100, 136), (184, 178))
         elif rune == "perthro": cut(x, EMBER, (82, 58), (128, 106), (184, 56)); cut(x, VOLT, (82, 198), (128, 150), (184, 200))

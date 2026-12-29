@@ -58,6 +58,23 @@ jobs:
         run: RUNEHEARTH_BIN=$PWD/runehearth-linux-x64 cargo test --locked -p runehearth-windows
       - uses: actions/upload-artifact@v4
         with: { name: RuneHearth-linux-x64, path: runehearth-linux-x64 }
+  runecloud:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust
+        run: rustup toolchain install 1.101.0 --profile minimal && rustup default 1.101.0
+      - uses: Swatinem/rust-cache@v2
+      - name: Every question refused in turn, and plans read right
+        run: cargo test --locked -p runecloud
+      - name: The check stops a bad plan
+        run: |
+          cargo build --locked --release -p runecloud --bin runecloud-check
+          code=0; target/release/runecloud-check apps/runecloud/tests/plans/azure.json --rules apps/runecloud/tests/plans/rules.json || code=$?
+          test $code -eq 1
+      - uses: actions/upload-artifact@v4
+        with: { name: RuneCloud-check-linux-x64, path: target/release/runecloud-check }
   windows:
     runs-on: windows-latest
     timeout-minutes: 60
@@ -67,20 +84,20 @@ jobs:
         run: rustup toolchain install 1.101.0 --profile minimal && rustup default 1.101.0
       - uses: Swatinem/rust-cache@v2
       - name: Test the engine
-        run: cargo test --locked -p runeflow -p runetrail -p runepulse -p runehearth-windows --lib
+        run: cargo test --locked -p runeflow -p runetrail -p runepulse -p runehearth-windows -p runecloud --lib
       - name: Build
-        run: cargo build --locked --release -p runeflow -p runetrail -p runevault -p runepulse -p runehearth-windows
+        run: cargo build --locked --release -p runeflow -p runetrail -p runevault -p runepulse -p runehearth-windows -p runecloud
       - name: Needs nothing installed
         shell: pwsh
         run: |
-          foreach ($exe in 'runeflow', 'runeflow-cli', 'runetrail', 'runevault', 'runepulse', 'runehearth-windows') {
+          foreach ($exe in 'runeflow', 'runeflow-cli', 'runetrail', 'runevault', 'runepulse', 'runehearth-windows', 'runecloud', 'runecloud-check') {
             $text = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes("target\release\$exe.exe"))
             if ($text -match '(?i)(VCRUNTIME|MSVCP)\d+(_\d)?\.dll') { "$exe.exe needs $($Matches[0]), which a fresh PC doesn't have"; exit 1 }
           }
       - name: Opens and closes
         shell: pwsh
         run: |
-          foreach ($app in 'RuneFlow', 'RuneTrail', 'RuneVault', 'RunePulse', 'RuneHearth-windows') {
+          foreach ($app in 'RuneFlow', 'RuneTrail', 'RuneVault', 'RunePulse', 'RuneHearth-windows', 'RuneCloud') {
             $p = if ($app -eq 'RuneTrail') { Start-Process target\release\$app.exe -ArgumentList C:\Windows\Logs, C:\Windows\INF\setupapi.dev.log, C:\nothing-here.log -PassThru } else { Start-Process target\release\$app.exe -PassThru }
             foreach ($i in 1..60) { Start-Sleep -Milliseconds 500; $p.Refresh(); if ($p.HasExited -or $p.MainWindowTitle -like "*$($app -replace '-windows')*") { break } }
             if ($p.HasExited -or $p.MainWindowTitle -notlike "*$($app -replace '-windows')*") { "${app}: no window (exited: $($p.HasExited))"; exit 1 }
@@ -120,6 +137,8 @@ jobs:
           New-Item -ItemType Directory RuneHearth | Out-Null
           Copy-Item target\release\runehearth-windows.exe RuneHearth\RuneHearth.exe
           Copy-Item LICENSE RuneHearth
+          New-Item -ItemType Directory RuneCloud | Out-Null
+          Copy-Item target\release\runecloud.exe, target\release\runecloud-check.exe, LICENSE RuneCloud
       - uses: actions/upload-artifact@v4
         with:
           name: RuneFlow-windows-x64
@@ -144,4 +163,9 @@ jobs:
         with:
           name: RuneHearth-windows-x64
           path: RuneHearth
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RuneCloud-windows-x64
+          path: RuneCloud
           if-no-files-found: error

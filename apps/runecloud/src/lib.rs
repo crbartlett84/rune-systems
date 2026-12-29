@@ -1,0 +1,8 @@
+//! Reads Azure and Terraform plans. It never changes either.
+pub mod answer;
+pub mod azure;
+pub mod inventory;
+pub mod plan;
+pub mod rules;
+#[cfg(any(test, feature = "pretend"))] pub mod pretend;
+#[cfg(windows)] pub mod keep;

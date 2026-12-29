@@ -1,0 +1,678 @@
+{
+ "format_version": "1.2",
+ "terraform_version": "1.17.3",
+ "planned_values": {},
+ "resource_changes": [
+  {
+   "address": "azurerm_mssql_database.payroll",
+   "mode": "managed",
+   "type": "azurerm_mssql_database",
+   "name": "payroll",
+   "provider_name": "registry.terraform.io/hashicorp/azurerm",
+   "change": {
+    "actions": [
+     "delete",
+     "create"
+    ],
+    "before": {
+     "name": "sqldb-payroll",
+     "collation": "SQL_Latin1_General_CP1_CI_AS",
+     "sku_name": "S1",
+     "tags": {}
+    },
+    "after": {
+     "name": "sqldb-payroll",
+     "collation": "Latin1_General_100_CI_AS",
+     "sku_name": "S1",
+     "tags": {}
+    },
+    "after_unknown": {
+     "id": true
+    },
+    "before_sensitive": {},
+    "after_sensitive": {},
+    "replace_paths": [
+     [
+      "collation"
+     ]
+    ]
+   },
+   "action_reason": "replace_because_cannot_update"
+  },
+  {
+   "address": "azurerm_storage_account.old_exports",
+   "mode": "managed",
+   "type": "azurerm_storage_account",
+   "name": "old_exports",
+   "provider_name": "registry.terraform.io/hashicorp/azurerm",
+   "change": {
+    "actions": [
+     "delete"
+    ],
+    "before": {
+     "name": "saoldexports001",
+     "location": "canadacentral"
+    },
+    "after": null,
+    "after_unknown": {},
+    "before_sensitive": {},
+    "after_sensitive": false
+   },
+   "action_reason": "delete_because_no_resource_config"
+  },
+  {
+   "address": "azurerm_network_interface.spare",
+   "mode": "managed",
+   "type": "azurerm_network_interface",
+   "name": "spare",
+   "provider_name": "registry.terraform.io/hashicorp/azurerm",
+   "change": {
+    "actions": [
+     "delete"
+    ],
+    "before": {
+     "name": "nic-spare",
+     "location": "canadacentral"
+    },
+    "after": null,
+    "after_unknown": {},
+    "before_sensitive": {},
+    "after_sensitive": false
+   },
+   "action_reason": "delete_because_no_resource_config"
+  },
+  {
+   "address": "azurerm_network_security_group.payroll",
+   "mode": "managed",
+   "type": "azurerm_network_security_group",
+   "name": "payroll",
+   "provider_name": "registry.terraform.io/hashicorp/azurerm",
+   "change": {
+    "actions": [
+     "update"
+    ],
+    "before": {
+     "name": "nsg-payroll-dev-001",
+     "location": "canadacentral",
+     "security_rule": [
+      {
+       "name": "allow-https",
+       "priority": 100,
+       "direction": "Inbound",
+       "access": "Allow",
+       "protocol": "Tcp",
+       "destination_port_range": "443",
+       "destination_port_ranges": [],
+       "source_address_prefix": "10.20.0.0/22",
+       "source_address_prefixes": []
+      }
+     ],
+     "tags": null
+    },
+    "after": {
+     "name": "nsg-payroll-dev-001",
+     "location": "canadacentral",
+     "security_rule": [
+      {
+       "name": "allow-rdp-temp",
+       "priority": 110,
+       "direction": "Inbound",
+       "access": "Allow",
+       "protocol": "Tcp",
+       "destination_port_range": "3389",
+       "destination_port_ranges": [],
+       "source_address_prefix": "*",
+       "source_address_prefixes": []
+      },
+      {
+       "name": "allow-https",
+       "priority": 100,
+       "direction": "Inbound",
+       "access": "Allow",
+       "protocol": "Tcp",
+       "destination_port_range": "443",
+       "destination_port_ranges": [],
+       "source_address_prefix": "10.20.0.0/22",
+       "source_address_prefixes": []
+      }
+     ],
+     "tags": null
+    },
+    "after_unknown": {},
+    "before_sensitive": {},
+    "after_sensitive": {}
+   }
+  },
+  {
+   "address": "azurerm_network_security_rule.sql",
+   "mode": "managed",
+   "type": "azurerm_network_security_rule",
+   "name": "sql",
+   "provider_name": "registry.terraform.io/hashicorp/azurerm",
+   "change": {
+    "actions": [
+     "create"
+    ],
+    "before": null,
+    "after": {
+     "name": "allow-sql",
+     "direction": "Inbound",
+     "access": "Allow",
+     "destination_port_range": "1433",
+     "destination_port_ranges": null,
+     "source_address_prefix": "10.20.0.0/22",
+     "source_address_prefixes": null
+    },
+    "after_unknown": {
+     "id": true
+    },
+    "before_sensitive": false,
+    "after_sensitive": {}
+   }
+  },
+  {
+   "address": "azurerm_resource_group.reports",
+   "mode": "managed",
+   "type": "azurerm_resource_group",
+   "name": "reports",
+   "provider_name": "registry.terraform.io/hashicorp/azurerm",
+   "change": {
+    "actions": [
+     "create"
+    ],
+    "before": null,
+    "after": {
+     "name": "reports-dev",
+     "location": "eastus",
+     "tags": null
+    },
+    "after_unknown": {
+     "id": true
+    },
+    "before_sensitive": false,
+    "after_sensitive": {}
+   }
+  },
+  {
+   "address": "azurerm_virtual_network.reports",
+   "mode": "managed",
+   "type": "azurerm_virtual_network",
+   "name": "reports",
+   "provider_name": "registry.terraform.io/hashicorp/azurerm",
+   "change": {
+    "actions": [
+     "create"
+    ],
+    "before": null,
+    "after": {
+     "name": "vnet-reports-dev-001",
+     "location": "canadacentral",
+     "address_space": [
+      "10.21.4.0/23"
+     ],
+     "tags": null
+    },
+    "after_unknown": {
+     "id": true,
+     "guid": true
+    },
+    "before_sensitive": false,
+    "after_sensitive": {}
+   }
+  },
+  {
+   "address": "azurerm_virtual_network.lab",
+   "mode": "managed",
+   "type": "azurerm_virtual_network",
+   "name": "lab",
+   "provider_name": "registry.terraform.io/hashicorp/azurerm",
+   "change": {
+    "actions": [
+     "create"
+    ],
+    "before": null,
+    "after": {
+     "name": "vnet-lab-dev-001",
+     "location": "canadacentral",
+     "address_space": [
+      "172.16.0.0/24"
+     ],
+     "tags": null
+    },
+    "after_unknown": {
+     "id": true
+    },
+    "before_sensitive": false,
+    "after_sensitive": {}
+   }
+  },
+  {
+   "address": "azurerm_storage_account.reports",
+   "mode": "managed",
+   "type": "azurerm_storage_account",
+   "name": "reports",
+   "provider_name": "registry.terraform.io/hashicorp/azurerm",
+   "change": {
+    "actions": [
+     "create"
+    ],
+    "before": null,
+    "after": {
+     "name": "sareportsdev001",
+     "location": "canadacentral",
+     "public_network_access_enabled": true,
+     "allow_nested_items_to_be_public": false
+    },
+    "after_unknown": {
+     "id": true,
+     "primary_access_key": true
+    },
+    "before_sensitive": false,
+    "after_sensitive": {
+     "primary_access_key": true
+    }
+   }
+  },
+  {
+   "address": "azurerm_key_vault.reports",
+   "mode": "managed",
+   "type": "azurerm_key_vault",
+   "name": "reports",
+   "provider_name": "registry.terraform.io/hashicorp/azurerm",
+   "change": {
+    "actions": [
+     "create"
+    ],
+    "before": null,
+    "after": {
+     "name": "kv-reports-dev-001",
+     "location": "canadacentral"
+    },
+    "after_unknown": {
+     "id": true,
+     "public_network_access_enabled": true
+    },
+    "before_sensitive": false,
+    "after_sensitive": {}
+   }
+  },
+  {
+   "address": "azurerm_role_assignment.pipeline",
+   "mode": "managed",
+   "type": "azurerm_role_assignment",
+   "name": "pipeline",
+   "provider_name": "registry.terraform.io/hashicorp/azurerm",
+   "change": {
+    "actions": [
+     "create"
+    ],
+    "before": null,
+    "after": {
+     "role_definition_name": "Contributor",
+     "scope": "/subscriptions/11111111-aaaa-4000-8000-000000000002"
+    },
+    "after_unknown": {
+     "id": true,
+     "principal_id": true
+    },
+    "before_sensitive": false,
+    "after_sensitive": {}
+   }
+  },
+  {
+   "address": "azurerm_linux_web_app.reports",
+   "mode": "managed",
+   "type": "azurerm_linux_web_app",
+   "name": "reports",
+   "provider_name": "registry.terraform.io/hashicorp/azurerm",
+   "change": {
+    "actions": [
+     "update"
+    ],
+    "before": {
+     "name": "app-reports-dev",
+     "location": "canadacentral",
+     "app_settings": {
+      "DB_PASSWORD": "open-sesame",
+      "MODE": "dev"
+     },
+     "https_only": false
+    },
+    "after": {
+     "name": "app-reports-dev",
+     "location": "canadacentral",
+     "app_settings": {
+      "DB_PASSWORD": "abracadabra",
+      "MODE": "test"
+     },
+     "https_only": true
+    },
+    "after_unknown": {},
+    "before_sensitive": {
+     "app_settings": {
+      "DB_PASSWORD": true
+     }
+    },
+    "after_sensitive": {
+     "app_settings": {
+      "DB_PASSWORD": true
+     }
+    }
+   }
+  },
+  {
+   "address": "azapi_resource.hub_rule",
+   "mode": "managed",
+   "type": "azapi_resource",
+   "name": "hub_rule",
+   "provider_name": "registry.terraform.io/hashicorp/azurerm",
+   "change": {
+    "actions": [
+     "create"
+    ],
+    "before": null,
+    "after": {
+     "type": "Microsoft.Network/networkSecurityGroups@2024-05-01",
+     "name": "nsg-hub-dev-001",
+     "location": "canadacentral",
+     "body": {}
+    },
+    "after_unknown": {
+     "id": true
+    },
+    "before_sensitive": false,
+    "after_sensitive": {}
+   }
+  },
+  {
+   "address": "azurerm_linux_virtual_machine.vm1",
+   "mode": "managed",
+   "type": "azurerm_linux_virtual_machine",
+   "name": "vm1",
+   "provider_name": "registry.terraform.io/hashicorp/azurerm",
+   "change": {
+    "actions": [
+     "update"
+    ],
+    "before": {
+     "name": "vm-payroll-01",
+     "location": "canadacentral",
+     "size": "Standard_D2s_v5",
+     "zone": "1",
+     "tags": {
+      "owner": "platform"
+     }
+    },
+    "after": {
+     "name": "vm-payroll-01",
+     "location": "canadacentral",
+     "size": "Standard_D4s_v5",
+     "zone": "1",
+     "tags": {
+      "owner": "platform"
+     }
+    },
+    "after_unknown": {},
+    "before_sensitive": {},
+    "after_sensitive": {}
+   }
+  },
+  {
+   "address": "data.azurerm_client_config.me",
+   "mode": "data",
+   "type": "azurerm_client_config",
+   "name": "me",
+   "provider_name": "registry.terraform.io/hashicorp/azurerm",
+   "change": {
+    "actions": [
+     "read"
+    ],
+    "before": null,
+    "after": {},
+    "after_unknown": {},
+    "before_sensitive": false,
+    "after_sensitive": false
+   }
+  },
+  {
+   "address": "azurerm_route_table.payroll",
+   "mode": "managed",
+   "type": "azurerm_route_table",
+   "name": "payroll",
+   "provider_name": "registry.terraform.io/hashicorp/azurerm",
+   "change": {
+    "actions": [
+     "no-op"
+    ],
+    "before": {
+     "name": "rt"
+    },
+    "after": {
+     "name": "rt"
+    },
+    "after_unknown": {},
+    "before_sensitive": {},
+    "after_sensitive": {}
+   }
+  },
+  {
+   "address": "azurerm_managed_disk.d1",
+   "mode": "managed",
+   "type": "azurerm_managed_disk",
+   "name": "d1",
+   "provider_name": "registry.terraform.io/hashicorp/azurerm",
+   "change": {
+    "actions": [
+     "update"
+    ],
+    "before": {
+     "name": "disk-1",
+     "tags": {
+      "owner": "nobody"
+     }
+    },
+    "after": {
+     "name": "disk-1",
+     "tags": {
+      "owner": "platform"
+     }
+    },
+    "after_unknown": {},
+    "before_sensitive": {},
+    "after_sensitive": {}
+   }
+  },
+  {
+   "address": "azurerm_managed_disk.d2",
+   "mode": "managed",
+   "type": "azurerm_managed_disk",
+   "name": "d2",
+   "provider_name": "registry.terraform.io/hashicorp/azurerm",
+   "change": {
+    "actions": [
+     "update"
+    ],
+    "before": {
+     "name": "disk-2",
+     "tags": {
+      "owner": "nobody"
+     }
+    },
+    "after": {
+     "name": "disk-2",
+     "tags": {
+      "owner": "platform"
+     }
+    },
+    "after_unknown": {},
+    "before_sensitive": {},
+    "after_sensitive": {}
+   }
+  },
+  {
+   "address": "azurerm_managed_disk.d3",
+   "mode": "managed",
+   "type": "azurerm_managed_disk",
+   "name": "d3",
+   "provider_name": "registry.terraform.io/hashicorp/azurerm",
+   "change": {
+    "actions": [
+     "update"
+    ],
+    "before": {
+     "name": "disk-3",
+     "tags": {
+      "owner": "nobody"
+     }
+    },
+    "after": {
+     "name": "disk-3",
+     "tags": {
+      "owner": "platform"
+     }
+    },
+    "after_unknown": {},
+    "before_sensitive": {},
+    "after_sensitive": {}
+   }
+  },
+  {
+   "address": "azurerm_managed_disk.d4",
+   "mode": "managed",
+   "type": "azurerm_managed_disk",
+   "name": "d4",
+   "provider_name": "registry.terraform.io/hashicorp/azurerm",
+   "change": {
+    "actions": [
+     "update"
+    ],
+    "before": {
+     "name": "disk-4",
+     "tags": {
+      "owner": "nobody"
+     }
+    },
+    "after": {
+     "name": "disk-4",
+     "tags": {
+      "owner": "platform"
+     }
+    },
+    "after_unknown": {},
+    "before_sensitive": {},
+    "after_sensitive": {}
+   }
+  },
+  {
+   "address": "azurerm_managed_disk.d5",
+   "mode": "managed",
+   "type": "azurerm_managed_disk",
+   "name": "d5",
+   "provider_name": "registry.terraform.io/hashicorp/azurerm",
+   "change": {
+    "actions": [
+     "update"
+    ],
+    "before": {
+     "name": "disk-5",
+     "tags": {
+      "owner": "nobody"
+     }
+    },
+    "after": {
+     "name": "disk-5",
+     "tags": {
+      "owner": "platform"
+     }
+    },
+    "after_unknown": {},
+    "before_sensitive": {},
+    "after_sensitive": {}
+   }
+  },
+  {
+   "address": "azurerm_managed_disk.d6",
+   "mode": "managed",
+   "type": "azurerm_managed_disk",
+   "name": "d6",
+   "provider_name": "registry.terraform.io/hashicorp/azurerm",
+   "change": {
+    "actions": [
+     "update"
+    ],
+    "before": {
+     "name": "disk-6",
+     "tags": {
+      "owner": "nobody"
+     }
+    },
+    "after": {
+     "name": "disk-6",
+     "tags": {
+      "owner": "platform"
+     }
+    },
+    "after_unknown": {},
+    "before_sensitive": {},
+    "after_sensitive": {}
+   }
+  },
+  {
+   "address": "azurerm_managed_disk.d7",
+   "mode": "managed",
+   "type": "azurerm_managed_disk",
+   "name": "d7",
+   "provider_name": "registry.terraform.io/hashicorp/azurerm",
+   "change": {
+    "actions": [
+     "update"
+    ],
+    "before": {
+     "name": "disk-7",
+     "tags": {
+      "owner": "nobody"
+     }
+    },
+    "after": {
+     "name": "disk-7",
+     "tags": {
+      "owner": "platform"
+     }
+    },
+    "after_unknown": {},
+    "before_sensitive": {},
+    "after_sensitive": {}
+   }
+  }
+ ],
+ "resource_drift": [
+  {
+   "address": "azurerm_storage_account.reports_old",
+   "mode": "managed",
+   "type": "azurerm_storage_account",
+   "name": "reports_old",
+   "provider_name": "registry.terraform.io/hashicorp/azurerm",
+   "change": {
+    "actions": [
+     "update"
+    ],
+    "before": {
+     "name": "sa",
+     "min_tls_version": "TLS1_2"
+    },
+    "after": {
+     "name": "sa",
+     "min_tls_version": "TLS1_0"
+    },
+    "after_unknown": {},
+    "before_sensitive": {},
+    "after_sensitive": {}
+   }
+  }
+ ],
+ "output_changes": {},
+ "timestamp": "2026-12-29T13:00:00Z",
+ "applyable": true,
+ "complete": true,
+ "errored": false
+}

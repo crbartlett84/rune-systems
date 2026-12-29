@@ -1,0 +1,111 @@
+//! Asks Azure things. Every call here only reads.
+use crate::answer::{Answer, How, Trouble};
+use serde_json::{Value, json};
+use std::{collections::HashMap, process::Command, sync::Mutex, thread, time::Duration};
+use ureq::{Agent, tls::{RootCerts, TlsConfig, TlsProvider}};
+
+pub const ARM: &str = "https://management.azure.com"; pub const GRAPH: &str = "https://graph.microsoft.com"; pub const VAULT: &str = "https://vault.azure.net";
+
+/// Runs the Azure CLI, which holds the sign-in. RuneCloud never sees a password or keeps a token.
+fn az(args: &[&str]) -> Result<Value, String> {
+    let mut c = Command::new(if cfg!(windows) { "az.cmd" } else { "az" }); c.args(args).args(["--only-show-errors", "-o", "json"]).stdin(std::process::Stdio::null());
+    #[cfg(windows)] { use std::os::windows::process::CommandExt; c.creation_flags(0x0800_0000); }
+    let o = c.output().map_err(|e| if e.kind() == std::io::ErrorKind::NotFound { "The Azure CLI isn't on this PC. Install it from Microsoft, then open RuneCloud again.".to_string() } else { format!("The Azure CLI wouldn't start: {e}") })?;
+    if o.status.success() { return serde_json::from_slice(&o.stdout).map_err(|_| "The Azure CLI's answer made no sense.".into()); }
+    let e = String::from_utf8_lossy(&o.stderr); let e = e.trim().trim_start_matches("ERROR:").trim(); Err(if e.contains("az login") && !e.contains("AADSTS") { "Nobody is signed in.".into() } else { e.lines().next().unwrap_or("The Azure CLI failed.").chars().take(400).collect() })
+}
+#[derive(Debug, Clone, Default, PartialEq)] pub struct Who { pub name: String, pub tenant: String, pub tenant_name: String }
+/// Who the Azure CLI is signed in as.
+pub fn who() -> Result<Who, String> { let v = az(&["account", "show"])?; let t = |a: &Value| a.as_str().unwrap_or("").to_string(); Ok(Who { name: t(&v["user"]["name"]), tenant: t(&v["tenantId"]), tenant_name: t(&v["tenantDisplayName"]) }) }
+/// Opens Microsoft's own sign-in. It needs a window of its own, because it can ask questions there.
+pub fn sign_in(tenant: &str) -> Result<(), String> {
+    let mut c = Command::new(if cfg!(windows) { "az.cmd" } else { "az" }); c.arg("login"); if !tenant.is_empty() { if !tenant.chars().all(|c| c.is_ascii_alphanumeric() || "-.".contains(c)) { return Err("That isn't a tenant.".into()); } c.args(["--tenant", tenant]); } c.env("AZURE_CORE_LOGIN_EXPERIENCE_V2", "off");
+    #[cfg(windows)] { use std::os::windows::process::CommandExt; c.creation_flags(0x10); }
+    match c.status() { Ok(s) if s.success() => Ok(()), Ok(_) => Err("The sign-in was closed or didn't work.".into()), Err(e) if e.kind() == std::io::ErrorKind::NotFound => Err("The Azure CLI isn't on this PC. Install it from Microsoft, then open RuneCloud again.".into()), Err(e) => Err(e.to_string()) }
+}
+
+/// Where tokens come from, given what they're for.
+pub type Tokens = Box<dyn Fn(&str) -> Result<String, String> + Send + Sync>;
+pub struct Az { a: Agent, tokens: Tokens, held: Mutex<HashMap<String, (String, std::time::Instant)>>, pub arm: String, pub graph: String, /** Tests only: every vault lives here. */ pub vaults: Option<String>, patience: Duration }
+impl Az {
+    pub fn new() -> Self { Self::with(Box::new(|r| az(&["account", "get-access-token", "--resource", r])?["accessToken"].as_str().map(String::from).ok_or_else(|| "The Azure CLI gave no token.".into()))) }
+    pub fn with(tokens: Tokens) -> Self {
+        let tls = TlsConfig::builder().provider(TlsProvider::NativeTls).root_certs(RootCerts::PlatformVerifier).build();
+        let a = Agent::config_builder().tls_config(tls).http_status_as_error(false).max_redirects(0).max_redirects_will_error(false).timeout_connect(Some(Duration::from_secs(10))).timeout_recv_response(Some(Duration::from_secs(90))).timeout_recv_body(Some(Duration::from_secs(120))).user_agent(concat!("RuneCloud/", env!("CARGO_PKG_VERSION"))).build().into();
+        Self { a, tokens, held: Mutex::default(), arm: ARM.into(), graph: GRAPH.into(), vaults: None, patience: Duration::from_secs(1) }
+    }
+    /// Tests only: everything goes to one made-up server.
+    pub fn pretend(base: &str) -> Self { let mut z = Self::with(Box::new(|_| Ok("made-up".into()))); z.arm = base.into(); z.graph = format!("{base}/graph"); z.vaults = Some(format!("{base}/vaults")); z.patience = Duration::from_millis(5); z }
+    fn token(&self, r: &str) -> Result<String, Trouble> {
+        let mut h = self.held.lock().unwrap(); if let Some((t, at)) = h.get(r) && at.elapsed() < Duration::from_secs(240) { return Ok(t.clone()); }
+        let t = (self.tokens)(r).map_err(|e| Trouble::new(if e.contains("AADSTS") { How::Denied } else { How::Failed }, format!("No sign-in for this: {e}")))?; h.insert(r.into(), (t.clone(), std::time::Instant::now())); Ok(t)
+    }
+    fn call(&self, what_for: &str, url: &str, body: Option<&Value>) -> Result<Value, Trouble> {
+        let mut last = Trouble::new(How::Failed, "Azure kept saying it was busy.");
+        for go in 0..5u32 {
+            let auth = format!("Bearer {}", self.token(what_for)?); let r = match body { Some(b) => self.a.post(url).header("Authorization", auth).send_json(b), None => self.a.get(url).header("Authorization", auth).call() };
+            let mut r = r.map_err(unreached)?; let code = r.status().as_u16(); let wait = r.headers().get("retry-after").and_then(|h| h.to_str().ok()?.parse::<u64>().ok());
+            let v: Result<Value, _> = r.body_mut().with_config().limit(200 << 20).read_json();
+            match (code, v) {
+                (200..=299, Ok(v)) => return Ok(v), (200..=299, Err(_)) => return Err(Trouble::new(How::Failed, "The answer was cut off or made no sense.")),
+                (429 | 500 | 502 | 503 | 504, v) => { last = refused(code, &v.unwrap_or(Value::Null)); if go < 4 { thread::sleep(wait.map_or(self.patience * 2u32.pow(go), |w| Duration::from_secs(w.min(60))).min(if self.vaults.is_some() { self.patience } else { Duration::from_secs(60) })); } }
+                (_, v) => return Err(refused(code, &v.unwrap_or(Value::Null))),
+            }
+        }
+        Err(last)
+    }
+    /// A list that can come in pages. Every page has to stay on the server it started from.
+    fn list(&self, what_for: &str, base: &str, path: &str, body: Option<&Value>) -> Answer<Value> {
+        let (mut all, mut url) = (vec![], format!("{base}{path}"));
+        for _ in 0..2000 {
+            let v = match self.call(what_for, &url, body) { Ok(v) => v, Err(t) => return Answer::some(all, t) };
+            let Some(a) = v["value"].as_array() else { return Answer::some(all, Trouble::new(How::Failed, "The answer had no list in it.")) }; all.extend(a.iter().cloned());
+            match v["nextLink"].as_str().or(v["@odata.nextLink"].as_str()).filter(|n| !n.is_empty()) { None => return Answer::got(all), Some(n) if n.starts_with(&format!("{base}/")) => url = n.into(), Some(_) => return Answer::some(all, Trouble::new(How::Failed, "The next page was on another server, so it wasn't followed.")) }
+        }
+        Answer::some(all, Trouble::new(How::Failed, "There were too many pages."))
+    }
+    pub fn arm(&self, path: &str) -> Answer<Value> { self.list(ARM, &self.arm, path, None) }
+    pub fn arm_ask(&self, path: &str) -> Answer<Value> { self.list(ARM, &self.arm, path, Some(&json!({}))) }
+    pub fn graph(&self, path: &str) -> Answer<Value> { self.list(GRAPH, &self.graph, path, None) }
+    /// Names and dates in a vault. The values are never asked for.
+    pub fn vault(&self, uri: &str, kind: &str) -> Answer<Value> {
+        let host = uri.trim_start_matches("https://").trim_end_matches('/').to_lowercase(); let good = host.strip_suffix(".vault.azure.net").is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'));
+        if !good || !uri.starts_with("https://") { return Answer::no(Trouble::new(How::Failed, format!("Its address, {uri}, isn't one RuneCloud will send a sign-in to."))); }
+        let base = match &self.vaults { Some(b) => format!("{b}/{}", host.split('.').next().unwrap()), None => format!("https://{host}") }; self.list(VAULT, &base, &format!("/{kind}?api-version=7.4&maxresults=25"), None)
+    }
+    /// Azure Resource Graph: one question across everything this person can read. It leaves out what they can't,
+    /// without a word, which is why the inventory looks for gaps in other ways too.
+    pub fn search(&self, query: &str) -> Answer<Value> {
+        let (mut all, mut skip): (Vec<Value>, Option<String>) = (vec![], None); let url = format!("{}/providers/Microsoft.ResourceGraph/resources?api-version=2022-10-01", self.arm);
+        for _ in 0..2000 {
+            let mut o = json!({ "resultFormat": "objectArray", "$top": 1000 }); if let Some(s) = &skip { o["$skipToken"] = json!(s); }
+            let v = match self.call(ARM, &url, Some(&json!({ "query": query, "options": o }))) { Ok(v) => v, Err(t) => return Answer::some(all, t) };
+            let Some(a) = v["data"].as_array() else { return Answer::some(all, Trouble::new(How::Failed, "The answer had no list in it.")) }; all.extend(a.iter().cloned()); let total = v["totalRecords"].as_u64().unwrap_or(0) as usize;
+            match v["$skipToken"].as_str().filter(|s| !s.is_empty()) {
+                Some(s) => skip = Some(s.into()),
+                None if all.len() < total || v["resultTruncated"] == "true" => return Answer::some(all, Trouble::new(How::Failed, format!("Azure said there are {total} and stopped."))),
+                None => return Answer::got(all),
+            }
+        }
+        Answer::some(all, Trouble::new(How::Failed, "There were too many pages."))
+    }
+}
+impl Default for Az { fn default() -> Self { Self::new() } }
+
+fn unreached(e: ureq::Error) -> Trouble {
+    use std::io::ErrorKind::*;
+    match e {
+        ureq::Error::HostNotFound => Trouble::new(How::Blocked, "Its name doesn't lead anywhere from this PC. It may only exist on a private network."), ureq::Error::Timeout(_) => Trouble::new(How::Blocked, "It didn't answer in time. It may only answer on another network."),
+        ureq::Error::Io(e) if matches!(e.kind(), ConnectionRefused | ConnectionReset | ConnectionAborted | TimedOut | HostUnreachable | NetworkUnreachable | WouldBlock) => Trouble::new(How::Blocked, "The connection was refused or dropped. It may only answer on another network."), e => Trouble::new(How::Failed, format!("It couldn't be reached: {e}")),
+    }
+}
+/// Azure's reasons, in plain words, with its own kept at the end.
+fn refused(code: u16, v: &Value) -> Trouble {
+    let e = &v["error"]; let c = e["innererror"]["code"].as_str().or(e["code"].as_str()).unwrap_or(""); let said: String = e["message"].as_str().unwrap_or("").lines().next().unwrap_or("").chars().take(300).collect(); let tail = match (c.is_empty(), said.is_empty()) { (true, true) => format!(" (error {code})"), (false, true) => format!(" ({c})"), (_, false) => format!(" Azure's words: {said}") };
+    match (code, c) {
+        (_, "ForbiddenByFirewall" | "ForbiddenByConnection") => Trouble::new(How::Blocked, format!("It only answers on networks it knows, and this isn't one.{tail}")),
+        (403, _) if said.contains("Client address") || said.contains("private link") || said.contains("Public network access") => Trouble::new(How::Blocked, format!("It only answers on networks it knows, and this isn't one.{tail}")),
+        (401, _) => Trouble::new(How::Denied, format!("It doesn't accept this sign-in. It may belong to another tenant.{tail}")), (403, _) => Trouble::new(How::Denied, format!("You don't have permission.{tail}")),
+        (429, _) => Trouble::new(How::Failed, "Azure kept saying it was busy. Refresh again in a few minutes."), (300..=399, _) => Trouble::new(How::Failed, "It pointed somewhere else, so RuneCloud didn't follow."), _ => Trouble::new(How::Failed, format!("Azure answered with an error.{tail}")),
+    }
+}

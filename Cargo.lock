@@ -7042,6 +7042,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "runecloud"
+version = "0.1.0"
+dependencies = [
+ "embed-resource",
+ "gpui-kit",
+ "jiff 1.1.1",
+ "rune-ui",
+ "serde",
+ "serde_json",
+ "ureq",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "runeflow"
 version = "0.1.0"
 dependencies = [

@@ -1,0 +1,1 @@
+{ "name": "Contoso rules", "inbound_ports": [443], "regions": ["canadacentral", "canadaeast"], "address_space": ["10.20.0.0/16", "10.21.0.0/16"], "names": { "azurerm_resource_group": ["rg-*-dev", "rg-*-prod"], "azurerm_virtual_network": ["vnet-*"] } }
