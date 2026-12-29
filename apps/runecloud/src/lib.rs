@@ -1,5 +1,6 @@
 //! Reads Azure and Terraform plans. It never changes either.
 pub mod answer;
+pub mod ask;
 pub mod azure;
 pub mod costs;
 pub mod drift;

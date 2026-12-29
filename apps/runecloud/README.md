@@ -93,6 +93,23 @@ sent, without your sign-in.
 Values Terraform marks as secret, and
 settings with names like password or key, are hidden everywhere.
 
+## Ask
+
+Bring your own model and ask it about the open plan, costs, drift, blind spots or inventory. It's off until you choose one.
+
+| Model | How it connects |
+|---|---|
+| **Microsoft Foundry** | Claude or OpenAI-style models in your own resource. RuneCloud lists the ones you have. It uses your Azure sign-in, so there's no key to keep, and you need the Foundry User role on the resource. A resource with only a private endpoint works from a network that can reach it. |
+| **Claude, OpenAI, Grok, OpenRouter** | Your own account and key |
+| **Another, or on this PC** | Anything that speaks OpenAI's chat format, like Ollama or LM Studio. Outside your own network it has to be https. |
+
+- **You see it first.** Anything RuneCloud adds to a question is shown in full, and waits for you to choose **Send it**. A follow-up with nothing added goes as you typed it, along with the chat so far.
+- **Secrets are left out.** Settings Terraform or Azure marks as secret, ones with names like password or key, and long strings that look like keys are taken out. A secret in an ordinary field with an ordinary look could still get through, so do look.
+- **Names can be swapped.** People, resources, subscriptions, IDs and single addresses go out as stand-ins like `vault-3`, and are put back in the answer. Address ranges, tags, Terraform addresses and other settings go as they are. This is on to begin with for everything but Foundry.
+- **It only explains.** The model has no tools and can't reach Azure. Nothing it says changes a flag or decides whether a plan passes, and `runecloud-check` doesn't use it.
+- **What it reads can't give it orders, as far as that's possible.** Names and tags in Azure can be written by anyone, so the model is told to treat them as a record. Links and pictures in answers don't open.
+- **Chats aren't kept.** They're gone when RuneCloud closes. Whoever runs the model may keep their own record.
+
 ## Your rules
 
 Without any, RuneCloud flags ports other than 80 and 443 opened to the internet, public endpoints, and data that would be
@@ -126,7 +143,7 @@ that couldn't be checked. `plan.json` can hold secrets, so don't keep it as an a
 
 ## What it leaves on the PC
 
-The last inventory, costs and repos read, your settings and the blind spots you know about, in `%APPDATA%\Rune Systems\RuneCloud`, locked to your
+The last inventory, costs and repos read, your settings, the blind spots you know about, and an AI key if you gave one, in `%APPDATA%\Rune Systems\RuneCloud`, locked to your
 Windows account. Sign-ins stay with the Azure CLI and the GitHub CLI. It asks key vaults for names and dates, never values.
 
 Free and open source under the GPL v3.
