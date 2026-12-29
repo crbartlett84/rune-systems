@@ -4,6 +4,10 @@ What's in Azure, what's there that you can't see, what it costs, and what a Terr
 `RuneCloud.exe`; there's nothing to install for the app itself. **It only reads, until you turn on more.** One switch lets it
 open draft pull requests. Another lets it run a change you've read and approved. Both are off to begin with.
 
+![RuneCloud's home page: an Azure outage, 11 blind spots, what the month costs, what has drifted from Terraform, secrets about to end, and what changed lately](docs/home.webp)
+
+Every picture here is of Contoso, a company that doesn't exist.
+
 ## Setup
 
 The first time, RuneCloud opens on **Setup**, which checks three things and can do each for you:
@@ -17,6 +21,8 @@ your company blocks it, Setup links to each maker's page and looks again when yo
 always at the top of the window. Only the public Azure cloud works so far, not the government or China ones.
 
 ## Inventory and blind spots
+
+![Blind spots: a subscription that only shows up because a network points at it, and a key vault with no permission, each with what would fix it](docs/blind-spots.webp)
 
 Sign in and choose **Read Azure**. RuneCloud lists every resource, when secrets, certificates and app sign-ins end, and
 what changed in the last 14 days, with who did it.
@@ -58,6 +64,8 @@ Microsoft's notices show up whether Watch is on or not. Outages, maintenance, re
 
 ## History
 
+![History: a week compared with now, showing what was deleted, what is new, and which settings changed and by whom](docs/history.webp)
+
 RuneCloud keeps a snapshot each day it reads Azure. **History** (Ctrl+H) compares any two days, or a day with now: what's
 new, what was deleted, which settings changed from what to what, and who did it if Azure still says. Under that are the
 figures over time: resources, costs, blind spots, machines without a backup, and what's open to the internet.
@@ -75,6 +83,8 @@ tags such as `owner` or `contact`, on the thing or its resource group. You can s
 and changes nothing in Azure. Owners also show beside idle costs and missing backups.
 
 ## Costs
+
+![Costs: spending each day, this month against last, what went up, and what is paid for and not used](docs/costs.webp)
 
 After the inventory, RuneCloud asks what each subscription has cost this month and last. It shows the month so far, where
 it's heading, each day, and the total by subscription, service, resource group, resource or tag. It lists what went up,
@@ -97,6 +107,8 @@ It never writes to a repo unless you turn on proposing (see Tasks), and it keeps
 Azure DevOps uses your Azure sign-in, so the account has to be from the organization's own tenant.
 
 ## Drift
+
+![Drift: settings someone changed by hand with the old and new values, things gone from Azure, and things not in Terraform](docs/drift.webp)
 
 Drift compares what Terraform looks after with what's in Azure:
 
@@ -151,6 +163,8 @@ You need permission to view work items, and to contribute to the repo and its pu
 
 ## Changes
 
+![A change waiting for approval: one thing destroyed, one changed and two created, with every setting shown](docs/change-plan.webp)
+
 Carries out a Terraform change, with nothing hidden. Off until you turn on **Let RuneCloud run changes**. Ctrl+R opens it.
 
 1. **Plan.** RuneCloud plans what's on a repo's main branch. It never runs a draft. Nothing changes yet.
@@ -159,6 +173,8 @@ Carries out a Terraform change, with nothing hidden. Off until you turn on **Let
 4. **Run.** RuneCloud plans again first. If the code, the state or Azure has changed so that anything would be different, it stops and changes nothing. Otherwise it applies the plan with your sign-in, showing each step.
 5. **Check.** It plans once more, to show whether Azure now matches the code, and says what was done, what wasn't and why.
 
+![A change being applied, one step at a time, with a Stop button](docs/change-running.webp)
+
 **Stopping** lets Terraform finish what it's on. It's never killed, because that loses track of what was made. RuneCloud stays open until it's done.
 
 **It won't run** if a pipeline already applies the repo (you can say it doesn't cover that folder), if the code has nowhere to keep its state, if it couldn't read all the code, or if the audit log can't be written. If your rules say stop, you have to write down why it should go ahead. A model can't approve or run anything.
@@ -166,6 +182,8 @@ Carries out a Terraform change, with nothing hidden. Off until you turn on **Let
 **Undoing isn't guaranteed.** Reverting the code makes a destroyed thing again, but not what was in it. Check the backup first.
 
 ### Production
+
+![A production change request, partly filled in from the plan](docs/change-request.webp)
 
 A change is production if a subscription it touches has a name like production, or is one RuneCloud can't see. You can also say it is, but not that it isn't. It then needs a change request:
 
