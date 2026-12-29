@@ -52,6 +52,34 @@ private endpoints, and snapshots older than 90 days. **Copy as a table** pastes 
   subscriptions take a few minutes.
 - These are charges before tax and credits, as Azure shows them. Different currencies are never added together.
 
+## Repos
+
+Paste the address of a repo on GitHub, GitHub Enterprise or Azure DevOps. RuneCloud shows its latest pipeline runs on the
+main branch, which ones are waiting for someone's approval, and the open pull requests with how their checks went.
+
+It never writes to a repo, and it keeps no tokens. GitHub sign-ins belong to the GitHub CLI, which Setup can install, and
+Azure DevOps uses your Azure sign-in, so the account has to be from the organization's own tenant.
+
+## Drift
+
+Drift compares what Terraform looks after with what's in Azure:
+
+| | |
+|---|---|
+| **Changed by hand** | A person changed something Terraform looks after, and it hasn't been put back. You see who, when, how, each setting before and after, and a link to the line of code |
+| **Gone from Azure** | Terraform still has it, but it's been deleted |
+| **Not in Terraform** | It's in Azure and in no state file. **Copy import blocks** gives you the code to bring it in without making it again |
+
+For this it needs Terraform's state. It finds the storage account in your code or pipeline files when it's written there.
+If it isn't, add the account's name on Repos. You need the Storage Blob Data Reader role on it, and to be on a network it
+answers to. If you can't reach it, choose a copy made with `terraform state pull > state.json`. State can hold secrets, so
+RuneCloud keeps only each thing's address and ID, and you should delete the copy when you're done. State in HCP Terraform or
+in another cloud can't be read directly, but a copy can.
+
+What it can't see is listed as a blind spot. "Changed by hand" goes by Azure's change history, which lasts 14 days, plus what
+RuneCloud has read before. To compare every setting instead, run `terraform plan -refresh-only -out=drift.tfplan` and open
+the file in Plan.
+
 ## Plan
 
 Open a saved plan, or drop one on the window. `terraform plan -out=plan.tfplan` makes one, and so does `tofu`. The output of `terraform show -json plan.tfplan` works without Terraform.
@@ -98,7 +126,7 @@ that couldn't be checked. `plan.json` can hold secrets, so don't keep it as an a
 
 ## What it leaves on the PC
 
-The last inventory, your settings and the blind spots you know about, in `%APPDATA%\Rune Systems\RuneCloud`, locked to your
-Windows account. The sign-in stays with the Azure CLI. It asks key vaults for names and dates, never values.
+The last inventory, costs and repos read, your settings and the blind spots you know about, in `%APPDATA%\Rune Systems\RuneCloud`, locked to your
+Windows account. Sign-ins stay with the Azure CLI and the GitHub CLI. It asks key vaults for names and dates, never values.
 
 Free and open source under the GPL v3.

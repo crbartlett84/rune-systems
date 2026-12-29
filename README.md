@@ -11,7 +11,7 @@ Small, fast Windows tools with one look. Free and open source (GPL v3).
 | `apps/runemill` | **RuneMill**: watches folders and converts videos the way you choose, in Docker with a web page ([readme](apps/runemill/README.md)) |
 | `apps/runehearth` | **RuneHearth**: boards, chores, meals, chat and a kitchen screen for a home, in Docker with a web page and an API ([readme](apps/runehearth/README.md)) |
 | `apps/runehearth-windows` | **RuneHearth for Windows**: the same home on the desktop, with notifications and an icon by the clock ([readme](apps/runehearth-windows/README.md)) |
-| `apps/runecloud` | **RuneCloud**: what's in Azure, what you can't see there, what it costs, and what a Terraform plan would really do ([readme](apps/runecloud/README.md)) |
+| `apps/runecloud` | **RuneCloud**: what's in Azure, what you can't see there, what it costs, what's drifted from Terraform, and what a Terraform plan would really do ([readme](apps/runecloud/README.md)) |
 | `crates/rune-ui` | The shared look. Read [DESIGN.md](DESIGN.md) before changing it |
 | `crates/rune-win` | Shared Windows facts: processes, services, signatures, icons, elevation |
 

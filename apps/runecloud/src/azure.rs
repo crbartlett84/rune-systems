@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 use std::{collections::HashMap, process::Command, sync::Mutex, thread, time::Duration};
 use ureq::{Agent, tls::{RootCerts, TlsConfig, TlsProvider}};
 
-pub const ARM: &str = "https://management.azure.com"; pub const GRAPH: &str = "https://graph.microsoft.com"; pub const VAULT: &str = "https://vault.azure.net";
+pub const ARM: &str = "https://management.azure.com"; pub const GRAPH: &str = "https://graph.microsoft.com"; pub const VAULT: &str = "https://vault.azure.net"; const STORAGE: &str = "https://storage.azure.com/";
 
 pub const NO_CLI: &str = "The Azure CLI isn't on this PC. Setup can install it."; pub const NOBODY: &str = "Nobody is signed in.";
 
@@ -16,6 +16,8 @@ fn az(args: &[&str]) -> Result<Value, String> {
     let e = String::from_utf8_lossy(&o.stderr); let e = e.trim().trim_start_matches("ERROR:").trim(); Err(if e.contains("az login") && !e.contains("AADSTS") { NOBODY.into() } else { e.lines().next().unwrap_or("The Azure CLI failed.").chars().take(400).collect() })
 }
 #[derive(Debug, Clone, Default, PartialEq)] pub struct Who { pub name: String, pub tenant: String, pub tenant_name: String }
+/// A token for something other than Azure itself, like Azure DevOps.
+pub fn token_for(what: &str) -> Result<String, String> { az(&["account", "get-access-token", "--resource", what])?["accessToken"].as_str().map(String::from).ok_or_else(|| "The Azure CLI gave no token.".into()) }
 /// Who the Azure CLI is signed in as.
 pub fn who() -> Result<Who, String> { reads(&az(&["account", "show"])?) }
 fn reads(v: &Value) -> Result<Who, String> { let t = |a: &Value| a.as_str().unwrap_or("").to_string(); match v["environmentName"].as_str() { None | Some("AzureCloud") => {} Some(c) => return Err(format!("The Azure CLI is set to {c}. RuneCloud only works with the public Azure cloud so far.")) } Ok(Who { name: t(&v["user"]["name"]), tenant: t(&v["tenantId"]), tenant_name: t(&v["tenantDisplayName"]) }) }
@@ -88,6 +90,20 @@ impl Az {
         }
         Answer::some(all, Trouble::new(How::Failed, "There were too many pages."))
     }
+    /// Whether this could be a storage account's name. The sign-in goes to nothing else.
+    pub fn account(s: &str) -> bool { (3..=24).contains(&s.len()) && s.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit()) }
+    /// The text of one blob.
+    pub fn blob(&self, account: &str, path: &str) -> Result<String, Trouble> {
+        if !Self::account(account) { return Err(Trouble::new(How::Failed, "That isn't a storage account.")); } let base = match &self.vaults { Some(b) => format!("{}/blobs/{account}", b.trim_end_matches("/vaults")), None => format!("https://{account}.blob.core.windows.net") }; let mut last = Trouble::new(How::Failed, "Azure kept saying it was busy.");
+        for go in 0..4u32 {
+            let mut r = self.a.get(format!("{base}{path}")).header("Authorization", format!("Bearer {}", self.token(STORAGE)?)).header("x-ms-version", "2023-11-03").call().map_err(unreached)?; let code = r.status().as_u16(); let t = r.body_mut().with_config().limit(200 << 20).read_to_string().map_err(|_| Trouble::new(How::Failed, "The answer was cut off or made no sense."))?; if code == 200 { return Ok(t); } let c = between(&t, "Code").into_iter().next().unwrap_or_default();
+            match (code, c.as_str()) { (429 | 500..=599, _) => { last = Trouble::new(How::Failed, format!("Azure answered with error {code}.")); thread::sleep(self.patience * 2u32.pow(go)); } (_, "AuthorizationFailure" | "PublicAccessNotPermitted" | "NetworkSecurityPerimeterDenied") => return Err(Trouble::new(How::Blocked, format!("It only answers on networks it knows, and this isn't one. ({c})"))), (401 | 403, _) => return Err(Trouble::new(How::Denied, format!("You don't have permission to read what's in it. ({})", if c.is_empty() { code.to_string() } else { c }))), (404, _) => return Err(Trouble::new(How::Missing, "It isn't there.")), _ => return Err(Trouble::new(How::Failed, format!("Azure answered with error {code}. ({c})"))) }
+        } Err(last)
+    }
+    /// The names of what's in a storage account, or in a container.
+    pub fn blobs(&self, account: &str, path: &str, tag: &str) -> Answer<String> {
+        let mut all = vec![]; let mut mark = String::new(); for _ in 0..200 { let t = match self.blob(account, &format!("{path}{mark}")) { Ok(t) => t, Err(e) => return Answer::some(all, e) }; if !t.contains("<EnumerationResults") { return Answer::some(all, Trouble::new(How::Failed, "The answer had no list in it.")); } all.extend(between(&t, tag).iter().filter_map(|x| between(x, "Name").into_iter().next())); match between(&t, "NextMarker").into_iter().next().filter(|m| !m.is_empty()) { None => return Answer::got(all), Some(m) => mark = format!("&marker={}", crate::repos::coded(&m)) } } Answer::some(all, Trouble::new(How::Failed, "There were too many pages."))
+    }
     pub fn graph(&self, path: &str) -> Answer<Value> { self.list(GRAPH, &self.graph, path, None) }
     /// Names and dates in a vault. The values are never asked for.
     pub fn vault(&self, uri: &str, kind: &str) -> Answer<Value> {
@@ -114,13 +130,15 @@ impl Az {
 }
 impl Default for Az { fn default() -> Self { Self::new() } }
 
-fn unreached(e: ureq::Error) -> Trouble {
+pub fn unreached(e: ureq::Error) -> Trouble {
     use std::io::ErrorKind::*;
     match e {
         ureq::Error::HostNotFound => Trouble::new(How::Blocked, "Its name doesn't lead anywhere from this PC. It may only exist on a private network."), ureq::Error::Timeout(_) => Trouble::new(How::Blocked, "It didn't answer in time. It may only answer on another network."),
         ureq::Error::Io(e) if matches!(e.kind(), ConnectionRefused | ConnectionReset | ConnectionAborted | TimedOut | HostUnreachable | NetworkUnreachable | WouldBlock) => Trouble::new(How::Blocked, "The connection was refused or dropped. It may only answer on another network."), e => Trouble::new(How::Failed, format!("It couldn't be reached: {e}")),
     }
 }
+/// What's between <tag> and </tag>, each time. Storage still answers in XML.
+fn between(s: &str, tag: &str) -> Vec<String> { let (a, b) = (format!("<{tag}>"), format!("</{tag}>")); s.split(&a).skip(1).filter_map(|x| Some(x.split_once(&b)?.0.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&amp;", "&"))).collect() }
 /// Azure's reasons, in plain words, with its own kept at the end.
 fn refused(code: u16, v: &Value) -> Trouble {
     let e = &v["error"]; let c = e["innererror"]["code"].as_str().or(e["code"].as_str()).unwrap_or(""); let said: String = e["message"].as_str().unwrap_or("").lines().next().unwrap_or("").chars().take(300).collect(); let tail = match (c.is_empty(), said.is_empty()) { (true, true) => format!(" (error {code})"), (false, true) => format!(" ({c})"), (_, false) => format!(" Azure's words: {said}") };

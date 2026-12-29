@@ -68,7 +68,8 @@ impl Ledger {
         self.reads.push(Read { key, what: s.what, name: s.name, id: s.id, sub: s.sub, count, how, why, fix: s.fix });
     }
     /// Whether something has already gone wrong here.
-    pub fn bad(&self, what: &str, id: &str) -> bool { self.reads.iter().any(|r| r.what == what && r.id == id.to_lowercase() && r.how.is_some()) }
+    pub fn bad(&self, what: &str, id: &str) -> bool { self.how(what, id).is_some() }
+    pub fn how(&self, what: &str, id: &str) -> Option<How> { self.reads.iter().find(|r| r.what == what && r.id == id.to_lowercase())?.how }
     pub fn close(mut self) -> Vec<Read> { for s in std::mem::take(&mut self.owed) { self.note(s, Trouble::new(How::Failed, "It was never asked. That's a fault in RuneCloud.")); } self.reads }
 }
 
