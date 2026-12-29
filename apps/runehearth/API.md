@@ -96,5 +96,9 @@ same on `/undo/{id}`. It can add to a board with a `name` and `group`, use timer
 ## Hearing about changes
 
 `GET /live` stays open and sends server-sent events: `change` with `{"board": 3, "item": 12}`, `chat` with
-`{"chat": 1}`, and `timers`. They only say where something changed, so fetch it again. Board 0 means anything else:
+`{"chat": 1}`, and `timers`. These only say where something changed, so fetch it again. Board 0 means anything else:
 people, meals, settings or the list of boards. Fetch everything again whenever you reconnect.
+
+`note` is a notification for whoever is connected, the same as the ones browsers get: `{"title": "Ann in Home", "text":
+"Dinner is ready", "to": "chat-1", "tag": "chat-1"}`. A newer one with the same `tag` replaces the old. `to` says where
+it belongs: `chat-ID`, `item-ID` or `today`.
