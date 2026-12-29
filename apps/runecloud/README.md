@@ -1,8 +1,8 @@
 # RuneCloud
 
 What's in Azure, what's there that you can't see, what it costs, and what a Terraform plan would really do. For Windows. Run
-`RuneCloud.exe`; there's nothing to install for the app itself. It has no way to change Azure or to
-apply a plan. **It only reads, unless you let it propose changes**, and then all it can do is open draft pull requests and comment on tasks.
+`RuneCloud.exe`; there's nothing to install for the app itself. **It only reads, until you turn on more.** One switch lets it
+open draft pull requests. Another lets it run a change you've read and approved. Both are off to begin with.
 
 ## Setup
 
@@ -139,7 +139,7 @@ Turns something you've been asked to do into a draft someone can review.
 4. **You can make a plan** on this PC. Terraform runs on a copy of the repo that's deleted afterwards, with your Azure sign-in, without locking the state, and applies nothing. The plan is checked against your rules and priced, like any other. Terraform can run code that's already in your repo, as it would in your pipeline.
 5. **You can propose it.** This is off until you turn on **Let RuneCloud propose changes**. You see the title, the branch and every word first. Then it makes a branch starting with `runecloud/`, one commit and a draft pull request linked to the task, and can say so on the task. If the main branch has moved since the draft, it stops.
 
-RuneCloud can't merge, approve or apply. Your pipeline and a reviewer do that.
+RuneCloud can't merge or approve a pull request. Once it's merged, your pipeline applies it, or you can run it from Changes.
 
 **When Terraform isn't the answer**, like restarting a server, you get a PowerShell or Azure CLI script with a dry run, how to undo it, and what Terraform won't match afterwards. RuneCloud points out anything that deletes, changes access or skips a question. It never runs the script. It opens Cloud Shell for you to paste it into.
 
@@ -148,6 +148,42 @@ RuneCloud can't merge, approve or apply. Your pipeline and a reviewer do that.
 Tasks and comments can be written by anyone, so the model is told to treat them as a record. Read the draft all the same.
 
 You need permission to view work items, and to contribute to the repo and its pull requests if you propose. GitHub only allows draft pull requests on some plans. If yours doesn't, RuneCloud says so rather than open an ordinary one.
+
+## Changes
+
+Carries out a Terraform change, with nothing hidden. Off until you turn on **Let RuneCloud run changes**. Ctrl+R opens it.
+
+1. **Plan.** RuneCloud plans what's on a repo's main branch. It never runs a draft. Nothing changes yet.
+2. **Read.** You see everything that would happen, with what's destroyed first, what it costs, what your rules say, and how to undo it.
+3. **Approve.** That approves this plan and nothing else. If something is destroyed, or it's production, you type its name. An approval lasts a day.
+4. **Run.** RuneCloud plans again first. If the code, the state or Azure has changed so that anything would be different, it stops and changes nothing. Otherwise it applies the plan with your sign-in, showing each step.
+5. **Check.** It plans once more, to show whether Azure now matches the code, and says what was done, what wasn't and why.
+
+**Stopping** lets Terraform finish what it's on. It's never killed, because that loses track of what was made. RuneCloud stays open until it's done.
+
+**It won't run** if a pipeline already applies the repo (you can say it doesn't cover that folder), if the code has nowhere to keep its state, if it couldn't read all the code, or if the audit log can't be written. If your rules say stop, you have to write down why it should go ahead. A model can't approve or run anything.
+
+**Undoing isn't guaranteed.** Reverting the code makes a destroyed thing again, but not what was in it. Check the backup first.
+
+### Production
+
+A change is production if a subscription it touches has a name like production, or is one RuneCloud can't see. You can also say it is, but not that it isn't. It then needs a change request:
+
+- RuneCloud fills in what it can from the plan, and you write the rest: why, who it affects, the window, the test and the way back.
+- **Save as Word** makes a document for the change board. **Save for ServiceNow** makes a CSV with one row under ServiceNow's own field names, for an import set. Whoever looks after ServiceNow may need to set that import up once. Other tools can map the same columns.
+- The board decides in its own tool. You put in the change number and say it was approved. RuneCloud can't check that for you, and writes down that you said so.
+- It runs only inside the window, and only if the plan is still the one the board saw. Afterwards you can copy a closing note for the ticket.
+
+### For a company
+
+You can ask for a second person, so only code whose pull request someone else approved can run. An administrator can also set these for everyone, under `HKLM\Software\Policies\Rune Systems\RuneCloud`, as DWORD values of 1. They can only make RuneCloud stricter.
+
+| Value | What it does |
+|---|---|
+| `ReadOnly` | Nothing can be proposed or run |
+| `SecondPerson` | Someone else has to have approved the pull request |
+
+They guide people who use RuneCloud. What an account can do in Azure is still up to its roles there.
 
 ## Move
 
@@ -236,14 +272,14 @@ that couldn't be checked. `plan.json` can hold secrets, so don't keep it as an a
 
 Ctrl+L, or Settings. Both are plain text, in `%APPDATA%\Rune Systems\RuneCloud\Logs`.
 
-- **Audit** says what was done, by whom, and how it ended: reading Azure, asking a model, planning a draft, changing a setting, opening a pull request. It isn't cleared. If it can't be written, RuneCloud won't write to a repo or a task either. Each line carries a mark made from the one before, so a line that was changed, removed or cut off the end shows. That catches tidying up. It doesn't stop someone who sets out to forge it from the same Windows account.
+- **Audit** says what was done, by whom, and how it ended: reading Azure, asking a model, planning a draft, changing a setting, opening a pull request. It isn't cleared. If it can't be written, RuneCloud won't run a change or write to a repo or a task either. Each line carries a mark made from the one before, so a line that was changed, removed or cut off the end shows. That catches tidying up. It doesn't stop someone who sets out to forge it from the same Windows account.
 - **Diagnostic** has every question RuneCloud asked, how it was answered, how long it took, and the request ID Microsoft's support asks for. It's kept for 30 days.
 
 Neither holds sign-ins, keys, secret values, what's in a file, or what was said to a model. They do name your resources. **Copy with names hidden** swaps those for stand-ins.
 
 ## What it leaves on the PC
 
-The last inventory, a snapshot of each day, the owners you set, costs and repos read, your settings, the blind spots you know about, an AI key if you gave one, what Watch has mentioned, and the change log, in `%APPDATA%\Rune Systems\RuneCloud`, locked to your
+The last inventory, a snapshot of each day, the owners you set, changes you've planned and run, costs and repos read, your settings, the blind spots you know about, an AI key if you gave one, what Watch has mentioned, and the change log, in `%APPDATA%\Rune Systems\RuneCloud`, locked to your
 Windows account. Sign-ins stay with the Azure CLI and the GitHub CLI. It asks key vaults for names and dates, never values. Turning Watch on adds a Start menu shortcut, because Windows only shows notifications from programs that have one.
 
 Free and open source under the GPL v3.

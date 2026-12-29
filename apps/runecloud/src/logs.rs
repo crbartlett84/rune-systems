@@ -61,6 +61,8 @@ pub fn audit(act: &str, what: &str, end: &str) -> Result<(), String> {
     let done = (|| -> std::io::Result<()> { let mut f = OpenOptions::new().create(true).append(true).open(s.dir.join(format!("audit-{}.jsonl", z.year())))?; f.write_all(format!("{}\r\n", serde_json::to_string(&e)?).as_bytes())?; f.sync_data() })().map_err(|x| format!("The audit log couldn't be written: {x}"));
     let done = done.and_then(|()| { s.head = Head { n: e.n, mark: e.mark }; (s.seal)(&s.head) }); if let Err(m) = &done && !s.said { s.said = true; drop(g); say(Level::Bad, "audit", m); } done
 }
+/// For something that changes Azure. It has to be written down, so having no log at all is an error as well.
+pub fn must(act: &str, what: &str, end: &str) -> Result<(), String> { #[cfg(not(test))] if sink().is_none() { return Err("The audit log isn't being kept.".into()); } audit(act, what, end) }
 /// The same, for something that only looked, where carrying on is fine.
 pub fn noted(act: &str, what: &str, end: &str) { audit(act, what, end).ok(); }
 /// Every line of the audit log, oldest first, and what's wrong with it if it's been touched.

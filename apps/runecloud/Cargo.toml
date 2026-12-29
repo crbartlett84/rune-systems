@@ -1,7 +1,7 @@
 [package]
 name = "runecloud"
 description = "What's in Azure, what you can't see there, and what a Terraform plan would really do."
-version = "0.10.0"
+version = "0.11.0"
 edition.workspace = true
 license.workspace = true
 
@@ -35,7 +35,7 @@ rune-ui = { path = "../../crates/rune-ui" }
 gpui-kit = { version = "=1.2.0", default-features = false, features = ["gpui-pre", "component", "assets"] }
 raw-window-handle = "0.6"
 windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Storage_EnhancedStorage", "Win32_Storage_FileSystem", "Win32_System_Com_StructuredStorage", "Win32_System_Variant", "Win32_UI_Shell_PropertiesSystem", "Win32_UI_Shell_Common"] }
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Cryptography", "Win32_System_Threading", "Win32_System_Registry", "Win32_System_LibraryLoader", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_Graphics_Gdi", "Win32_Media_Audio"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Cryptography", "Win32_System_Threading", "Win32_System_Registry", "Win32_System_LibraryLoader", "Win32_System_Console", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_Graphics_Gdi", "Win32_Media_Audio"] }
 
 [build-dependencies]
 embed-resource = "3"

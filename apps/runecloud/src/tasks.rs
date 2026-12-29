@@ -152,7 +152,7 @@ fn read_by_terraform(s: &str, path: &str) -> Result<(), String> {
     if !(path.ends_with(".tf") || path.ends_with(".tfvars")) { return Ok(()); } let Some(mut c) = tools::command(Kind::Terraform).or_else(|| tools::command(Kind::Tofu)) else { return Ok(()) }; let Ok(mut p) = c.args(["fmt", "-no-color", "-"]).env("CHECKPOINT_DISABLE", "1").stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::piped()).spawn() else { return Ok(()) };
     if let Some(mut i) = p.stdin.take() { i.write_all(s.as_bytes()).ok(); } let Ok(o) = p.wait_with_output() else { return Ok(()) }; if o.status.success() { Ok(()) } else { Err(errors(&String::from_utf8_lossy(&o.stderr))) }
 }
-fn errors(s: &str) -> String { let low = s.to_lowercase(); if (["unable to build authorizer", "invalid azure client", "could not configure azurecli", "please run 'az login'", "building account"]).iter().any(|w| low.contains(w)) { return "It couldn't sign in to Azure. Terraform uses the Azure CLI's sign-in, so check Setup, or let your pipeline make the plan.".into(); } if low.contains("subscription_id") && low.contains("required") { return "The code doesn't say which subscription to use. Choose one above and plan again.".into(); } let l: Vec<&str> = s.lines().map(|l| l.trim_matches(['│', '╷', '╵', ' '])).filter(|l| !l.is_empty()).collect(); let from = l.iter().position(|l| l.starts_with("Error")).unwrap_or(0); let o: String = l.iter().skip(from).take(8).copied().collect::<Vec<_>>().join(" ").chars().take(700).collect(); if o.is_empty() { "It gave no reason.".into() } else { o } }
+pub(crate) fn errors(s: &str) -> String { let low = s.to_lowercase(); if (["unable to build authorizer", "invalid azure client", "could not configure azurecli", "please run 'az login'", "building account"]).iter().any(|w| low.contains(w)) { return "It couldn't sign in to Azure. Terraform uses the Azure CLI's sign-in, so check Setup, or let your pipeline make the plan.".into(); } if low.contains("subscription_id") && low.contains("required") { return "The code doesn't say which subscription to use. Choose one above and plan again.".into(); } let l: Vec<&str> = s.lines().map(|l| l.trim_matches(['│', '╷', '╵', ' '])).filter(|l| !l.is_empty()).collect(); let from = l.iter().position(|l| l.starts_with("Error")).unwrap_or(0); let o: String = l.iter().skip(from).take(8).copied().collect::<Vec<_>>().join(" ").chars().take(700).collect(); if o.is_empty() { "It gave no reason.".into() } else { o } }
 
 /// What stands out in a script. RuneCloud never runs one.
 pub fn script(s: &Script) -> Vec<Worry> {
@@ -163,9 +163,9 @@ pub fn script(s: &Script) -> Vec<Worry> {
 }
 
 static COUNT: AtomicU32 = AtomicU32::new(0);
-struct Room(PathBuf);
+pub(crate) struct Room(pub PathBuf);
 impl Drop for Room { fn drop(&mut self) { std::fs::remove_dir_all(&self.0).ok(); } }
-fn go(k: Kind, args: &[&str], at: &Path, sub: Option<&str>, stop: &AtomicBool) -> Result<(), String> {
+pub(crate) fn go(k: Kind, args: &[&str], at: &Path, sub: Option<&str>, stop: &AtomicBool) -> Result<(), String> {
     let t = Instant::now(); let r = goes(k, args, at, sub, stop); crate::logs::say(if r.is_ok() { crate::logs::Level::Info } else { crate::logs::Level::Warn }, "terraform", &format!("{} took {} ms{}", args.first().unwrap_or(&""), t.elapsed().as_millis(), r.as_ref().err().map_or(String::new(), |e| format!(" and failed: {e}")))); r
 }
 fn goes(k: Kind, args: &[&str], at: &Path, sub: Option<&str>, stop: &AtomicBool) -> Result<(), String> {

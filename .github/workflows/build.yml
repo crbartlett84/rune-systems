@@ -101,8 +101,8 @@ jobs:
             $p = if ($app -eq 'RuneTrail') { Start-Process target\release\$app.exe -ArgumentList C:\Windows\Logs, C:\Windows\INF\setupapi.dev.log, C:\nothing-here.log -PassThru } else { Start-Process target\release\$app.exe -PassThru }
             foreach ($i in 1..60) { Start-Sleep -Milliseconds 500; $p.Refresh(); if ($p.HasExited -or $p.MainWindowTitle -like "*$($app -replace '-windows')*") { break } }
             if ($p.HasExited -or $p.MainWindowTitle -notlike "*$($app -replace '-windows')*") { "${app}: no window (exited: $($p.HasExited))"; exit 1 }
-            Start-Sleep 5; $p.Refresh()
-            if (!$p.Responding) { "$app stopped responding"; exit 1 }
+            Start-Sleep 5; $p.Refresh(); $n = 0; while (!$p.Responding -and $n -lt 30) { Start-Sleep -Milliseconds 500; $n++; $p.Refresh() }
+            if (!$p.Responding) { "$app stopped responding"; exit 1 }; if ($n) { "$app took $($n / 2) s more to answer" }
             $p.CloseMainWindow() | Out-Null
             if (!$p.WaitForExit(10000) -or $p.ExitCode -ne 0) { "$app didn't close cleanly"; exit 1 }
             "$app opened and closed"

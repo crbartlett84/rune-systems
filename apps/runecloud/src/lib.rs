@@ -1,9 +1,10 @@
-//! Reads Azure and Terraform plans, and never changes either. With leave, it can propose a change as a draft pull request.
+//! Reads Azure and Terraform plans. With leave, it can propose a change as a draft pull request, or run one a person approved.
 pub mod answer;
 pub mod ask;
 pub mod azure;
 pub mod costs;
 pub mod drift;
+pub mod exec;
 pub mod inventory;
 pub mod logs;
 pub mod moves;
@@ -11,6 +12,7 @@ pub mod owners;
 pub mod plan;
 pub mod price;
 pub mod repos;
+pub mod request;
 pub mod rules;
 pub mod snaps;
 pub mod tasks;

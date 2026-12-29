@@ -24,6 +24,8 @@ pub fn only_one(show: bool) -> bool {
         if show { let w = FindWindowW(wide(CLASS).as_ptr(), null()); if !w.is_null() { let mut pid = 0; GetWindowThreadProcessId(w, &mut pid); AllowSetForegroundWindow(pid); PostMessageW(w, SHOW, 0, 0); } } false
     }
 }
+/// Asks a console program to finish up, the way Ctrl+Break does. It has a console of its own that nobody can see, so this borrows it for a moment.
+pub fn interrupt(pid: u32) -> bool { use windows_sys::Win32::System::Console::*; static ONE: Mutex<()> = Mutex::new(()); let _one = ONE.lock(); unsafe { FreeConsole(); if AttachConsole(pid) == 0 { return false; } let ok = GenerateConsoleCtrlEvent(CTRL_BREAK_EVENT, pid) != 0; FreeConsole(); ok } }
 pub struct Tray(Receiver<Ask>);
 impl Tray {
     pub fn start() -> Self {

@@ -16,7 +16,7 @@ pub const NEW: u32 = 0x38e08b;
 pub const CHANGED: u32 = 0xffd23f;
 pub const GONE: u32 = 0xff4d63;
 
-icon_assets!(ExtraIcons, [ArrowRight, SquareTerminal, Truck, Activity, AppWindow, ArrowDownLeft, ArrowUpRight, Waypoints, EthernetPort, ClockFading, Pause, Play, FolderOpen, Copy, Search, ShieldAlert, ShieldCheck, TriangleAlert, Download, Trash, Unplug, CircleX, X, ArrowDown, ArrowUp, Globe, IdCard, Funnel, FileText, FilePlus, Clock, ChevronUp, ChevronDown, ArrowDownToLine, Crosshair, FolderPlus, KeyRound, Lock, Monitor, Plus, Save, ListTree, FileKey, Link, Cpu, Gauge, Cog, Power, FileSearch, ChevronRight, ChevronLeft, House, LayoutDashboard, MessageCircle, Settings, Send, Timer, Utensils, Calendar, Paperclip, Repeat, Sun, Moon, Cloud, CloudFog, CloudRain, CloudSnow, CloudLightning, CloudSun, Check, ExternalLink, LogOut, Users, CloudOff, EyeOff, Eye, FileCheck, Boxes, RefreshCw, CircleQuestionMark, Layers, ClipboardCopy, ListChecks, Coins, Sparkles, Bell]);
+icon_assets!(ExtraIcons, [CirclePlay, ArrowRight, SquareTerminal, Truck, Activity, AppWindow, ArrowDownLeft, ArrowUpRight, Waypoints, EthernetPort, ClockFading, Pause, Play, FolderOpen, Copy, Search, ShieldAlert, ShieldCheck, TriangleAlert, Download, Trash, Unplug, CircleX, X, ArrowDown, ArrowUp, Globe, IdCard, Funnel, FileText, FilePlus, Clock, ChevronUp, ChevronDown, ArrowDownToLine, Crosshair, FolderPlus, KeyRound, Lock, Monitor, Plus, Save, ListTree, FileKey, Link, Cpu, Gauge, Cog, Power, FileSearch, ChevronRight, ChevronLeft, House, LayoutDashboard, MessageCircle, Settings, Send, Timer, Utensils, Calendar, Paperclip, Repeat, Sun, Moon, Cloud, CloudFog, CloudRain, CloudSnow, CloudLightning, CloudSun, Check, ExternalLink, LogOut, Users, CloudOff, EyeOff, Eye, FileCheck, Boxes, RefreshCw, CircleQuestionMark, Layers, ClipboardCopy, ListChecks, Coins, Sparkles, Bell]);
 /// The icons a Rune app carries: the component set plus ours.
 pub struct RuneAssets;
 impl AssetSource for RuneAssets {
@@ -153,10 +153,12 @@ pub fn graph(a: Vec<u64>, b: Vec<u64>, slots: usize) -> impl IntoElement {
 }
 
 /// A place on the left rail.
-pub fn rail_button(id: &'static str, icon: IconName, label: &'static str, on: bool, click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> impl IntoElement {
-    v_flex().id(id).role(Role::Button).aria_label(label).test_support().relative().w(px(68.)).h(px(58.)).items_center().justify_center().gap(px(5.)).rounded(px(12.)).cursor_pointer()
+pub fn rail_button(id: &'static str, icon: IconName, label: &'static str, on: bool, click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> impl IntoElement { rail_button_at(58., id, icon, label, on, click) }
+/// The same, for a rail with a lot in it.
+pub fn rail_button_at(tall: f32, id: &'static str, icon: IconName, label: &'static str, on: bool, click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> impl IntoElement {
+    v_flex().id(id).role(Role::Button).aria_label(label).test_support().relative().w(px(68.)).h(px(tall)).items_center().justify_center().gap(px(if tall < 52. { 2. } else { 5. })).rounded(px(12.)).cursor_pointer()
         .text_size(px(11.)).text_color(if on { hue(TEXT, 1.) } else { hue(MUTED, 1.) })
-        .when(on, |d| d.bg(linear_gradient(90., linear_color_stop(hue(VOLT, 0.30), 0.), linear_color_stop(hue(VOLT, 0.06), 1.))).border_1().border_color(hue(VOLT, 0.35)).child(div().absolute().left(px(-9.)).top(px(15.)).w(px(3.)).h(px(26.)).rounded_full().bg(hue(VOLT, 1.)).shadow(glow(VOLT, 1.))))
+        .when(on, |d| d.bg(linear_gradient(90., linear_color_stop(hue(VOLT, 0.30), 0.), linear_color_stop(hue(VOLT, 0.06), 1.))).border_1().border_color(hue(VOLT, 0.35)).child(div().absolute().left(px(-9.)).top(px((tall - 28.) / 2.)).w(px(3.)).h(px(26.)).rounded_full().bg(hue(VOLT, 1.)).shadow(glow(VOLT, 1.))))
         .when(!on, |d| d.hover(|s| s.bg(sheen(0.06)).text_color(hue(TEXT, 1.))))
         .child(Icon::new(icon).size(px(20.)).text_color(if on { hue(VOLT, 1.) } else { hue(MUTED, 1.) }))
         .child(label).on_click(click)

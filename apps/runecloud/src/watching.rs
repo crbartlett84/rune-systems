@@ -21,11 +21,12 @@ impl RuneCloud {
     fn front(&self, w: &mut Window) { shell::show(self.watching.hwnd, true); w.activate_window(); }
     /// The window is closing. True lets it.
     fn leave(&mut self, w: &mut Window, cx: &mut Context<Self>) -> bool {
+        if self.is_running() { w.push_notification(Notification::warning("A change is running. RuneCloud stays open until it's finished."), cx); return false; }
         if self.keep.watch.on { shell::show(self.watching.hwnd, false); if !self.keep.watch.hid { self.keep.watch.hid = true; self.store(w, cx); self.tell("Still watching".into(), "RuneCloud is by the clock. Right-click its icon there to quit.".into(), w, cx); } return false; } self.quit(cx); true
     }
     fn quit(&mut self, cx: &mut Context<Self>) { cloud::logs::noted("Closed RuneCloud", "", "Done"); self.watching.tray.end(); cx.quit(); }
     fn tick(&mut self, w: &mut Window, cx: &mut Context<Self>) {
-        while let Some(a) = self.watching.tray.asked() { match a { shell::Ask::Open => { self.front(w); if let Some(p) = keep::passed_on() { self.take_plan(p, w, cx); } } shell::Ask::Check => self.look_now(w, cx), shell::Ask::Quit => self.quit(cx) } }
+        while let Some(a) = self.watching.tray.asked() { match a { shell::Ask::Open => { self.front(w); if let Some(p) = keep::passed_on() { self.take_plan(p, w, cx); } } shell::Ask::Check => self.look_now(w, cx), shell::Ask::Quit => if self.is_running() { self.front(w); w.push_notification(Notification::warning("A change is running. RuneCloud stays open until it's finished."), cx); } else { self.quit(cx) } } }
         // Shortcuts need something in the window to have the keyboard.
         if w.focused(cx).is_none() { self.focus.focus(w, cx); }
         self.watching.turns += 1; #[cfg(feature = "pretend")] if let Some(n) = std::env::var("RUNECLOUD_FIXED_AFTER").ok().and_then(|n| n.parse::<u32>().ok()) && self.watching.turns == n * 2 { cloud::pretend::FIXED.store(true, std::sync::atomic::Ordering::Relaxed); self.hear(w, cx); }
