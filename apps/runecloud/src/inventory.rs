@@ -4,15 +4,15 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::{collections::{BTreeMap, HashMap, HashSet}, sync::{Mutex, mpsc}, thread};
 
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)] pub struct Sub { pub id: String, pub name: String, pub state: String, /** Its management groups, from the top. */ pub path: Vec<String> }
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)] pub struct Thing { pub id: String, pub name: String, pub kind: String, pub place: String, pub group: String, pub sub: String, pub tags: BTreeMap<String, String>, pub props: Value, /** Its ID as Azure writes it. Terraform minds the capitals. */ #[serde(default)] pub real: String, /** What it was made for, if something else looks after it. */ #[serde(default)] pub by: String }
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)] pub struct Sub { pub id: String, pub name: String, pub state: String, /** Its management groups, from the top. */ pub path: Vec<String>, /** Azure's name for how it's paid for. */ #[serde(default)] pub offer: String }
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)] pub struct Thing { pub id: String, pub name: String, pub kind: String, pub place: String, pub group: String, pub sub: String, pub tags: BTreeMap<String, String>, pub props: Value, /** Its ID as Azure writes it. Terraform minds the capitals. */ #[serde(default)] pub real: String, /** What it was made for, if something else looks after it. */ #[serde(default)] pub by: String, #[serde(default)] pub sku: String, /** Bought from the Marketplace, with a plan of its own. */ #[serde(default)] pub plan: bool }
 /// Something with an end date.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)] pub struct Ends { pub what: String, pub name: String, pub on: String, pub sub: String, /** Seconds, or none if it never ends. */ pub at: Option<i64>, pub off: bool }
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)] pub struct Change { pub id: String, pub at: i64, pub by: String, /** User, Application, System or Unspecified. */ #[serde(default)] pub by_type: String, pub with: String, pub kind: String, pub target: String, pub props: Vec<(String, String, String)> }
 /// A role that could be switched on in PIM.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)] pub struct Role { pub name: String, pub scope: String, pub scope_name: String, pub on: bool, pub ends: Option<i64> }
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)] #[serde(default)]
-pub struct Inventory { pub costs: crate::costs::Costs, pub code: crate::drift::Code, pub health: crate::watch::Health, pub at: i64, pub who: String, pub tenant: String, pub tenant_name: String, pub subs: Vec<Sub>, pub groups: Vec<Thing>, pub things: Vec<Thing>, pub ends: Vec<Ends>, pub changes: Vec<Change>, pub roles: Vec<Role>, pub reads: Vec<Read> }
+pub struct Inventory { pub costs: crate::costs::Costs, pub code: crate::drift::Code, pub health: crate::watch::Health, pub at: i64, pub who: String, pub tenant: String, pub tenant_name: String, pub subs: Vec<Sub>, pub groups: Vec<Thing>, pub things: Vec<Thing>, pub ends: Vec<Ends>, pub changes: Vec<Change>, pub roles: Vec<Role>, pub reads: Vec<Read>, /** What Azure Backup looks after. */ pub kept: Vec<crate::moves::Kept>, /** The move being worked out. */ pub moving: crate::moves::Moving }
 
 fn t(v: &Value) -> String { v.as_str().unwrap_or("").to_string() }
 fn when(v: &Value) -> Option<i64> { v.as_i64().or_else(|| v.as_str()?.parse::<jiff::Timestamp>().ok().map(|t| t.as_second())) }
@@ -26,9 +26,9 @@ pub fn top(id: &str) -> Option<(String, Option<String>, Option<String>)> {
     let l = id.to_lowercase(); let p: Vec<&str> = l.trim_matches('/').split('/').collect(); if p.len() < 2 || p[0] != "subscriptions" || p[1].len() != 36 || !p[1].chars().all(|c| c.is_ascii_hexdigit() || c == '-') { return None; }
     let rg = (p.len() >= 4 && p[2] == "resourcegroups").then(|| format!("/{}", p[..4].join("/"))); let one = (rg.is_some() && p.len() >= 8 && p[4] == "providers").then(|| format!("/{}", p[..8].join("/"))); Some((p[1].into(), rg, one))
 }
-fn mentions(v: &Value, f: &mut impl FnMut(&str)) { match v { Value::String(s) if s.len() > 50 && s.get(..15).is_some_and(|x| x.eq_ignore_ascii_case("/subscriptions/")) && !s.contains(char::is_whitespace) => f(s), Value::Array(a) => a.iter().for_each(|x| mentions(x, f)), Value::Object(o) => o.values().for_each(|x| mentions(x, f)), _ => {} } }
+pub(crate) fn mentions(v: &Value, f: &mut impl FnMut(&str)) { match v { Value::String(s) if s.len() > 50 && s.get(..15).is_some_and(|x| x.eq_ignore_ascii_case("/subscriptions/")) && !s.contains(char::is_whitespace) => f(s), Value::Array(a) => a.iter().for_each(|x| mentions(x, f)), Value::Object(o) => o.values().for_each(|x| mentions(x, f)), _ => {} } }
 
-const SEARCH: &str = "resources | project id, name, type, location, resourceGroup, subscriptionId, tags, properties, managedBy | order by id asc";
+const SEARCH: &str = "resources | project id, name, type, location, resourceGroup, subscriptionId, tags, properties, managedBy, sku, plan | order by id asc";
 const GROUPS: &str = "resourcecontainers | where type =~ 'microsoft.resources/subscriptions/resourcegroups' | project id, name, type, location, subscriptionId, tags, properties, managedBy | order by id asc";
 const CHANGES: &str = "resourcechanges | project id, properties | order by id asc";
 const READER: &str = "The Reader role there, or on a management group above it.";
@@ -37,7 +37,7 @@ const READER: &str = "The Reader role there, or on a management group above it."
 pub fn gather(z: &Az, me: &Who, say: impl Fn(String)) -> Inventory {
     let mut l = Ledger::default(); let mut v = Inventory { at: jiff::Timestamp::now().as_second(), who: me.name.clone(), tenant: me.tenant.clone(), tenant_name: me.tenant_name.clone(), ..Default::default() }; let spot = |w: &str, n: &str, id: &str| Spot::new(w, n, id);
     say("Finding your subscriptions".into());
-    v.subs = l.open(spot("Subscriptions", "Your subscriptions", "subscriptions").fix(READER), z.arm("/subscriptions?api-version=2022-12-01")).iter().map(|s| Sub { id: t(&s["subscriptionId"]).to_lowercase(), name: t(&s["displayName"]), state: t(&s["state"]), path: vec![] }).collect();
+    v.subs = l.open(spot("Subscriptions", "Your subscriptions", "subscriptions").fix(READER), z.arm("/subscriptions?api-version=2022-12-01")).iter().map(|s| Sub { id: t(&s["subscriptionId"]).to_lowercase(), name: t(&s["displayName"]), state: t(&s["state"]), path: vec![], offer: t(&s["subscriptionPolicies"]["quotaId"]) }).collect();
     if v.subs.is_empty() && v.reads.is_empty() { l.note(spot("Access", "This sign-in", "nothing"), Trouble::new(How::Hidden, "This sign-in can't see a single subscription. If your access comes from PIM, switch the role on first.")); }
     for e in l.open(spot("Management groups", "Management groups", "entities").fix("The Management Group Reader role at the top."), z.arm_ask("/providers/Microsoft.Management/getEntities?api-version=2020-05-01")) {
         let (id, p) = (t(&e["name"]).to_lowercase(), &e["properties"]); let is_sub = t(&e["type"]).to_lowercase().contains("subscriptions"); let name = if t(&p["displayName"]).is_empty() { id.clone() } else { t(&p["displayName"]) };
@@ -51,18 +51,19 @@ pub fn gather(z: &Az, me: &Who, say: impl Fn(String)) -> Inventory {
         v.roles.extend(l.open(spot("Roles", name, path), z.arm(&format!("/providers/Microsoft.Authorization/{path}?api-version=2020-10-01&$filter=asTarget()")).map(|r| Some(r["properties"].clone()))).iter().map(|p| { let e = &p["expandedProperties"]; Role { name: t(&e["roleDefinition"]["displayName"]), scope: t(&p["scope"]).to_lowercase(), scope_name: t(&e["scope"]["displayName"]), on, ends: when(&p["endDateTime"]) } }));
     }
     say("Listing what's in them".into());
-    let thing = |r: Value| Thing { id: t(&r["id"]).to_lowercase(), name: t(&r["name"]), kind: t(&r["type"]).to_lowercase(), place: t(&r["location"]), group: t(&r["resourceGroup"]), sub: t(&r["subscriptionId"]).to_lowercase(), tags: r["tags"].as_object().map_or(BTreeMap::new(), |o| o.iter().map(|(k, v)| (k.clone(), t(v))).collect()), props: r["properties"].clone(), real: t(&r["id"]), by: t(&r["managedBy"]) };
+    let thing = |r: Value| Thing { id: t(&r["id"]).to_lowercase(), name: t(&r["name"]), kind: t(&r["type"]).to_lowercase(), place: t(&r["location"]), group: t(&r["resourceGroup"]), sub: t(&r["subscriptionId"]).to_lowercase(), tags: r["tags"].as_object().map_or(BTreeMap::new(), |o| o.iter().map(|(k, v)| (k.clone(), t(v))).collect()), props: r["properties"].clone(), real: t(&r["id"]), by: t(&r["managedBy"]), sku: t(&r["sku"]["name"]), plan: r["plan"]["name"].is_string() };
     v.groups = l.open(spot("Resource groups", "Every subscription", "groups").fix(READER), z.search(GROUPS)).into_iter().map(thing).collect(); v.things = l.open(spot("Resources", "Every subscription", "resources").fix(READER), z.search(SEARCH)).into_iter().map(thing).collect();
     // The search can say nothing is in a subscription when something is, so an empty one gets asked directly.
     for s in &v.subs {
         if v.things.iter().any(|x| x.sub == s.id) { continue; } let at = spot("Resources", &s.name, &format!("/subscriptions/{}", s.id)).sub(&s.id).fix(READER);
         let n = l.open(at.clone(), z.arm(&format!("/subscriptions/{}/resources?api-version=2021-04-01&$top=5", s.id))).len(); if n > 0 { l.note(at, Trouble::new(How::Hidden, "Azure's search says it's empty, but there are resources in it. A role given on the subscription itself, or an hour's wait after a new one, usually fixes this.")); }
     }
+    say("Looking at what's backed up".into()); v.kept = l.open(spot("Backups", "Every vault you can see", "backups").fix("The Backup Reader role on your vaults, or Reader."), z.search(crate::moves::KEPT)).iter().filter_map(crate::moves::kept).collect();
     say("Looking at recent changes".into());
     v.changes = l.open(spot("Changes", "The last 14 days", "changes").fix(READER), z.search(CHANGES)).into_iter().map(|r| { let p = &r["properties"]; let a = &p["changeAttributes"]; Change { id: t(&r["id"]).to_lowercase(), at: when(&a["timestamp"]).unwrap_or(0), by: t(&a["changedBy"]), by_type: t(&a["changedByType"]), with: t(&a["clientType"]), kind: t(&p["changeType"]), target: t(&p["targetResourceId"]).to_lowercase(), props: p["changes"].as_object().map_or(vec![], |o| o.iter().take(40).map(|(k, c)| (k.clone(), t(&c["previousValue"]), t(&c["newValue"]))).collect()) } }).collect();
     v.changes.sort_by_key(|c| std::cmp::Reverse(c.at));
     app_ends(z, &mut l, &mut v, &say); vault_ends(z, &mut l, &mut v, &say); say("Looking for what's mentioned but missing".into()); unseen(&mut l, &v);
-    v.reads = l.close(); v.reads.sort_by(|a, b| (a.how.is_none(), a.how, &a.what, &a.name).cmp(&(b.how.is_none(), b.how, &b.what, &b.name))); v
+    v.reads = l.close(); v.reads.sort_by(|a, b| (a.how.is_none(), a.how, &a.what, &a.name).cmp(&(b.how.is_none(), b.how, &b.what, &b.name))); crate::logs::noted("Read the inventory", &format!("{} subscriptions, {} resources", v.subs.len(), v.things.len()), &format!("{} questions asked, {} not answered in full", v.reads.len(), v.reads.iter().filter(|r| r.how.is_some()).count())); v
 }
 fn app_ends(z: &Az, l: &mut Ledger, v: &mut Inventory, say: &impl Fn(String)) {
     say("Checking app secrets in Entra".into());
@@ -98,7 +99,7 @@ fn unseen(l: &mut Ledger, v: &Inventory) {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)] pub struct Known { pub how: Option<How>, pub note: String, pub at: i64 }
 pub type Knowns = HashMap<String, Known>;
 impl Inventory {
-    pub fn gaps(&self) -> impl Iterator<Item = &Read> { self.reads.iter().filter(|r| r.how.is_some()).chain(self.costs.gaps()).chain(self.code.gaps()).chain(self.health.gaps()) }
+    pub fn gaps(&self) -> impl Iterator<Item = &Read> { self.reads.iter().filter(|r| r.how.is_some()).chain(self.costs.gaps()).chain(self.code.gaps()).chain(self.health.gaps()).chain(self.moving.gaps()) }
     /// Gaps about one place, for one reason, belong together: a vault whose secrets, keys and certificates are all refused.
     pub fn blind(&self) -> Vec<Vec<&Read>> { let (mut o, mut at): (Vec<Vec<&Read>>, HashMap<(&str, Option<How>), usize>) = Default::default(); for g in self.gaps() { let k = *at.entry((g.id.as_str(), g.how)).or_insert_with(|| { o.push(vec![]); o.len() - 1 }); o[k].push(g); } o }
     /// Vaults and Entra lists whose end dates aren't all known, so a list of what's ending can say it's not everything.

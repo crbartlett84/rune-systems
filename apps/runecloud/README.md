@@ -45,6 +45,7 @@ Turn it on and RuneCloud reads Azure every hour, every 4 hours or once a day, an
 - **Things about to end**, 30, 14 and 3 days before, and when they do
 - **Changes by hand** to something Terraform looks after, and things deleted that Terraform still has
 - **Open to the internet:** a port other than 80 or 443 open to anyone, a database, vault or cache that takes public connections, storage that allows public files
+- **Backups** of a virtual machine that failed, stopped or fell more than a week behind, and new machines with none
 - **New blind spots**, unless you've said you know about them
 - **Costs:** a budget at 90% or over, a month heading at least 25% above the last, or a day at least 60% above the week before
 - **Microsoft's notices**, checked every half hour
@@ -130,6 +131,25 @@ Tasks and comments can be written by anyone, so the model is told to treat them 
 
 You need permission to view work items, and to contribute to the repo and its pull requests if you propose. GitHub only allows draft pull requests on some plans. If yours doesn't, RuneCloud says so rather than open an ordinary one.
 
+## Move
+
+Pick some resource groups and where they're going. RuneCloud works out:
+
+- what can move and what can't, from Microsoft's own list
+- what has to come along, because Azure won't move joined things apart
+- what to do first: peerings, backups, encryption, locks, services to switch on, limits to raise
+- access that was given on single things, which doesn't come along
+- what elsewhere points at these by an ID that will change
+- the steps that keep Terraform from making everything again
+
+**Ask Azure if it would work** sends the move to Azure's own check, which changes nothing and has the last word. It needs an existing resource group to land in, and permission to move things in both places. RuneCloud never moves anything.
+
+**Backups** lists every virtual machine and storage account, and whether Azure Backup looks after it. It can't see other backup products, or vaults you can't read.
+
+**Room** compares a subscription's limits in a region with the machines you want there, and says which sizes you can't have.
+
+What can move comes from [Azure resource types for move operations](https://learn.microsoft.com/azure/azure-resource-manager/management/move-support-resources) by Microsoft, used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and turned into a list.
+
 ## Ask
 
 Bring your own model and ask it about the open plan, costs, drift, blind spots, inventory or Microsoft's notices. It's off until you choose one.
@@ -177,6 +197,15 @@ With `inbound_ports`, only those ports may be opened, whoever they're opened to.
 
 Add `--prices USD`, or your own currency, for the cost. It ends with 1 if something breaks a rule and 2 if the plan couldn't be read. `--strict` also ends with 1 for anything
 that couldn't be checked. `plan.json` can hold secrets, so don't keep it as an artifact.
+
+## Logs
+
+Ctrl+L, or Settings. Both are plain text, in `%APPDATA%\Rune Systems\RuneCloud\Logs`.
+
+- **Audit** says what was done, by whom, and how it ended: reading Azure, asking a model, planning a draft, changing a setting, opening a pull request. It isn't cleared. If it can't be written, RuneCloud won't write to a repo or a task either. Each line carries a mark made from the one before, so a line that was changed, removed or cut off the end shows. That catches tidying up. It doesn't stop someone who sets out to forge it from the same Windows account.
+- **Diagnostic** has every question RuneCloud asked, how it was answered, how long it took, and the request ID Microsoft's support asks for. It's kept for 30 days.
+
+Neither holds sign-ins, keys, secret values, what's in a file, or what was said to a model. They do name your resources. **Copy with names hidden** swaps those for stand-ins.
 
 ## What it leaves on the PC
 

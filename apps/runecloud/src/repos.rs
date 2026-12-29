@@ -37,6 +37,8 @@ pub struct Leave(());
 impl Leave { pub fn given(switch: bool) -> Option<Self> { switch.then_some(Self(())) } }
 type Tokens = Box<dyn Fn(&Repo) -> Result<String, String> + Send + Sync>;
 pub struct Git { a: ureq::Agent, tokens: Tokens, held: Mutex<Vec<(String, String)>>, fake: Option<String> }
+/// What a write to this address does, for the audit log.
+fn made(path: &str) -> &'static str { let p = crate::logs::address(path); let p = p.trim_end_matches('/'); if p.ends_with("/comments") { "Comment on a task" } else if p.ends_with("/pulls") || p.ends_with("/pullrequests") { "Open a draft pull request" } else if p.ends_with("/trees") || p.ends_with("/commits") { "Prepare a commit" } else if p.ends_with("/refs") || p.ends_with("/pushes") { "Make a branch" } else { "Write" } }
 impl Default for Git { fn default() -> Self { Self { a: azure::agent(), tokens: Box::new(|r| if r.devops() { azure::token_for(DEVOPS_ID) } else { gh_token(&r.host) }), held: Mutex::default(), fake: None } } }
 /// What the GitHub CLI holds for this address, and nothing for one it doesn't know.
 fn gh_token(host: &str) -> Result<String, String> { let mut c = tools::command(Kind::GitHub).ok_or("The GitHub CLI isn't on this PC. Setup can install it.")?; let o = c.args(["auth", "token", "--hostname", host]).output().map_err(|e| e.to_string())?; let s = String::from_utf8_lossy(&o.stdout).trim().to_string(); if o.status.success() && !s.is_empty() { Ok(s) } else { Err(format!("You aren't signed in to {host}. Setup can do that.")) } }
@@ -50,7 +52,7 @@ impl Git {
     /// A question that's too long for an address. It changes nothing.
     pub fn ask(&self, r: &Repo, path: &str, body: &Value) -> Result<Value, Trouble> { self.call(r, &format!("{}{path}", self.base(r)), "application/json", Some((body, 3))).and_then(sense) }
     /// Sent once, so nothing is ever made twice.
-    fn write(&self, _: &Leave, r: &Repo, path: &str, body: &Value) -> Result<Value, String> { self.call(r, &format!("{}{path}", self.base(r)), "application/json", Some((body, 1))).and_then(sense).map_err(|e| e.why) }
+    fn write(&self, _: &Leave, r: &Repo, path: &str, body: &Value) -> Result<Value, String> { let to = format!("{}/{}/{} {}", r.host, r.owner, r.name, crate::logs::address(path)); let what = crate::repos::made(path); crate::logs::audit(what, &to, "About to send").map_err(|e| format!("{e} RuneCloud doesn't change anything it can't write down, so nothing was sent."))?; let o = self.call(r, &format!("{}{path}", self.base(r)), "application/json", Some((body, 1))).and_then(sense).map_err(|e| e.why); crate::logs::noted(what, &to, match &o { Ok(_) => "Done", Err(e) => e }); o }
     fn call(&self, r: &Repo, url: &str, accept: &str, body: Option<(&Value, u32)>) -> Result<String, Trouble> {
         let k = format!("{}/{}", r.host, if r.devops() { "" } else { &r.owner }); let had = self.held.lock().unwrap().iter().find(|h| h.0 == k).map(|h| h.1.clone()); let token = match had { Some(t) => t, None => { let t = (self.tokens)(r).map_err(|e| Trouble::new(How::Denied, e))?; self.held.lock().unwrap().push((k, t.clone())); t } }; let mut last = Trouble::new(How::Failed, "It kept failing.");
         for go in 0..body.map_or(3, |b| b.1) {

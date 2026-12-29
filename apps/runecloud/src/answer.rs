@@ -64,7 +64,7 @@ impl Ledger {
     /// Writes down something that couldn't be seen without a question having failed.
     pub fn note(&mut self, s: Spot, t: Trouble) { self.write(s, 0, Some(t)); }
     fn write(&mut self, s: Spot, count: usize, t: Option<Trouble>) {
-        let key = s.key(); self.owed.retain(|o| o.key() != key); let (how, why) = t.map_or((None, String::new()), |t| (Some(t.how), t.why)); self.reads.retain(|r| r.key != key);
+        let key = s.key(); self.owed.retain(|o| o.key() != key); if let Some(t) = &t { crate::logs::say(crate::logs::Level::Warn, "gap", &format!("{} of {}: {}. {}", s.what, s.name, t.how.word(), t.why)); } let (how, why) = t.map_or((None, String::new()), |t| (Some(t.how), t.why)); self.reads.retain(|r| r.key != key);
         self.reads.push(Read { key, what: s.what, name: s.name, id: s.id, sub: s.sub, count, how, why, fix: s.fix });
     }
     /// Whether something has already gone wrong here.

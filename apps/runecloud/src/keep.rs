@@ -23,6 +23,8 @@ pub fn inventory() -> Result<Option<Inventory>, String> { load("inventory.dat") 
 /// What Watch has noticed and already said.
 pub fn log() -> Result<crate::watch::Log, String> { Ok(load("watch.dat")?.unwrap_or_default()) } pub fn keep_log(l: &crate::watch::Log) -> Result<(), String> { save("watch.dat", l) }
 pub fn changes() -> Result<Vec<crate::tasks::Entry>, String> { Ok(load("changes.dat")?.unwrap_or_default()) } pub fn keep_changes(l: &Vec<crate::tasks::Entry>) -> Result<(), String> { save("changes.dat", l) }
+/// Begins both logs, and says a new session has.
+pub fn start_logs() -> Result<(), String> { let d = place().ok_or("Windows didn't say where to keep things.")?; let head: crate::logs::Head = load("audit.dat").ok().flatten().unwrap_or_default(); crate::logs::start(d.join("Logs"), head, Box::new(|h| save("audit.dat", h)))?; crate::logs::say(crate::logs::Level::Info, "start", concat!("RuneCloud ", env!("CARGO_PKG_VERSION"))); crate::logs::audit("Opened RuneCloud", concat!("Version ", env!("CARGO_PKG_VERSION")), "Done") }
 pub fn forget() -> Result<(), String> { let Some(p) = place() else { return Ok(()) }; match std::fs::remove_file(p.join("inventory.dat")) { Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(format!("It couldn't be deleted: {e}")), _ => Ok(()) } }
 fn wide(s: &str) -> Vec<u16> { s.encode_utf16().chain([0]).collect() }
 const RUN: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";

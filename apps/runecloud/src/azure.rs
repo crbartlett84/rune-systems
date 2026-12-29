@@ -10,7 +10,7 @@ pub const NO_CLI: &str = "The Azure CLI isn't on this PC. Setup can install it."
 
 /// Runs the Azure CLI, which holds the sign-in. RuneCloud never sees a password or keeps a token.
 fn az(args: &[&str]) -> Result<Value, String> {
-    let mut c = tools::command(Kind::Azure).ok_or(NO_CLI)?; let o = c.args(args).args(["--only-show-errors", "-o", "json"]).output().map_err(|e| format!("The Azure CLI wouldn't start: {e}"))?;
+    let mut c = tools::command(Kind::Azure).ok_or(NO_CLI)?; let t = std::time::Instant::now(); let o = c.args(args).args(["--only-show-errors", "-o", "json"]).output().map_err(|e| format!("The Azure CLI wouldn't start: {e}"))?; crate::logs::say(if o.status.success() { crate::logs::Level::Info } else { crate::logs::Level::Warn }, "az", &format!("{} ended with {} in {} ms{}", args.join(" "), o.status.code().unwrap_or(-1), t.elapsed().as_millis(), if o.status.success() { String::new() } else { format!(". It said: {}", String::from_utf8_lossy(&o.stderr).chars().take(600).collect::<String>()) }));
     // It runs through a batch file, which can lose the exit code, so an answer is only an answer if it can be read.
     let v = serde_json::from_slice(&o.stdout); if o.status.success() && let Ok(v) = v { return Ok(v); } if o.status.success() && o.stderr.iter().all(u8::is_ascii_whitespace) { return Err("The Azure CLI's answer made no sense.".into()); }
     let e = String::from_utf8_lossy(&o.stderr); let e = e.trim().trim_start_matches("ERROR:").trim(); Err(if e.contains("az login") && !e.contains("AADSTS") { NOBODY.into() } else { e.lines().next().unwrap_or("The Azure CLI failed.").chars().take(400).collect() })
@@ -40,7 +40,7 @@ pub fn agent() -> Agent { agent_for(90, 120) }
 /// The same, for answers that take a while: how many seconds to wait for it to start, and to finish.
 pub fn agent_for(start: u64, finish: u64) -> Agent {
     let tls = TlsConfig::builder().provider(TlsProvider::NativeTls).root_certs(RootCerts::PlatformVerifier).build();
-    Agent::config_builder().tls_config(tls).http_status_as_error(false).max_redirects(0).max_redirects_will_error(false).timeout_connect(Some(Duration::from_secs(10))).timeout_recv_response(Some(Duration::from_secs(start))).timeout_recv_body(Some(Duration::from_secs(finish))).user_agent(concat!("RuneCloud/", env!("CARGO_PKG_VERSION"))).build().into()
+    Agent::config_builder().middleware(crate::logs::web).tls_config(tls).http_status_as_error(false).max_redirects(0).max_redirects_will_error(false).timeout_connect(Some(Duration::from_secs(10))).timeout_recv_response(Some(Duration::from_secs(start))).timeout_recv_body(Some(Duration::from_secs(finish))).user_agent(concat!("RuneCloud/", env!("CARGO_PKG_VERSION"))).build().into()
 }
 /// Where tokens come from, given what they're for.
 pub type Tokens = Box<dyn Fn(&str) -> Result<String, String> + Send + Sync>;
@@ -82,6 +82,18 @@ impl Az {
         Answer::some(all, Trouble::new(How::Failed, "There were too many pages."))
     }
     pub fn arm(&self, path: &str) -> Answer<Value> { self.list(ARM, &self.arm, path, None) }
+    /// Asks whether things could move to another group. Nothing if they could, or every reason they can't. Nothing is moved.
+    pub fn would_move(&self, group: &str, ids: &[String], into: &str, stop: &std::sync::atomic::AtomicBool) -> Result<Option<Vec<(String, String)>>, Trouble> {
+        let mut url = format!("{}{group}/validateMoveResources?api-version=2021-04-01", self.arm); let mut asked = false; let odd = || Trouble::new(How::Failed, "The answer made no sense, so Azure's word isn't known."); let began = std::time::Instant::now();
+        while began.elapsed() < Duration::from_secs(1800) {
+            let auth = format!("Bearer {}", self.token(ARM)?); let r = if asked { self.a.get(&url).header("Authorization", auth).call() } else { self.a.post(&url).header("Authorization", auth).send_json(json!({ "resources": ids, "targetResourceGroup": into })) }; let mut r = r.map_err(unreached)?; let code = r.status().as_u16(); let head = |k: &str| r.headers().get(k).and_then(|h| h.to_str().ok()).map(String::from); let wait = head("retry-after").and_then(|w| w.trim().parse::<u64>().ok()).unwrap_or(15).clamp(1, 60); let next = head("location");
+            match code {
+                204 => return Ok(None),
+                202 => { asked = true; if let Some(n) = next { if !n.starts_with(&format!("{}/", self.arm)) { return Err(Trouble::new(How::Failed, "The answer was on another server, so it wasn't followed.")); } url = n; } else if url.contains("/validateMoveResources") { return Err(odd()); } let until = std::time::Instant::now() + if self.vaults.is_some() { self.patience } else { Duration::from_secs(wait) }; while std::time::Instant::now() < until { if stop.load(std::sync::atomic::Ordering::Relaxed) { return Err(Trouble::new(How::Failed, "Stopped. Azure may still be checking, which does no harm.")); } thread::sleep(Duration::from_millis(200).min(until - std::time::Instant::now().min(until))); } }
+                c => { let v: Value = r.body_mut().with_config().limit(20 << 20).read_json().unwrap_or(Value::Null); if c == 401 || c == 403 || c == 429 || c >= 500 || c == 404 && !asked { return Err(refused(c, &v)); } let why = crate::moves::reasons(&v); return if c >= 400 && !why.is_empty() { Ok(Some(why)) } else { Err(odd()) }; }
+            }
+        } Err(Trouble::new(How::Failed, "Azure was still checking after half an hour."))
+    }
     pub fn arm_ask(&self, path: &str) -> Answer<Value> { self.list(ARM, &self.arm, path, Some(&json!({}))) }
     /// What a subscription has cost. The answer is a table, and one in many parts has to stay with Azure.
     pub fn cost(&self, sub: &str, ask: &Value) -> crate::costs::Rows {

@@ -5,6 +5,8 @@ pub mod azure;
 pub mod costs;
 pub mod drift;
 pub mod inventory;
+pub mod logs;
+pub mod moves;
 pub mod plan;
 pub mod price;
 pub mod repos;

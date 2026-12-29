@@ -23,7 +23,7 @@ impl RuneCloud {
     fn leave(&mut self, w: &mut Window, cx: &mut Context<Self>) -> bool {
         if self.keep.watch.on { shell::show(self.watching.hwnd, false); if !self.keep.watch.hid { self.keep.watch.hid = true; self.store(w, cx); self.tell("Still watching".into(), "RuneCloud is by the clock. Right-click its icon there to quit.".into(), w, cx); } return false; } self.quit(cx); true
     }
-    fn quit(&mut self, cx: &mut Context<Self>) { self.watching.tray.end(); cx.quit(); }
+    fn quit(&mut self, cx: &mut Context<Self>) { cloud::logs::noted("Closed RuneCloud", "", "Done"); self.watching.tray.end(); cx.quit(); }
     fn tick(&mut self, w: &mut Window, cx: &mut Context<Self>) {
         while let Some(a) = self.watching.tray.asked() { match a { shell::Ask::Open => { self.front(w); if let Some(p) = keep::passed_on() { self.take_plan(p, w, cx); } } shell::Ask::Check => self.look_now(w, cx), shell::Ask::Quit => self.quit(cx) } }
         // Shortcuts need something in the window to have the keyboard.
@@ -74,7 +74,7 @@ impl RuneCloud {
     }
     fn event(&self, k: usize, e: &Event, cx: &mut Context<Self>) -> AnyElement {
         let there = !e.id.is_empty() && self.inv.things.iter().any(|x| x.id == e.id); let (id, kind) = (e.id.clone(), e.kind); let c = match e.kind { About::Open => GONE, About::Microsoft | About::Cost => VOLT, _ => EMBER };
-        h_flex().id(("event", k)).role(Role::Button).aria_label(e.title.clone()).test_support().w_full().min_h(px(48.)).py(px(6.)).gap(px(12.)).cursor_pointer().hover(|s| s.text_color(hue(0x7cc4ff, 1.))).when(k > 0, |d| d.border_t_1().border_color(sheen(0.055))).on_click(cx.listener(move |a, _, w, cx| if there { a.show(&id, w, cx) } else { match kind { About::Ending => a.go(Page::Home, w, cx), About::Hand => a.go(Page::Drift, w, cx), About::Gap => a.go(Page::Blind, w, cx), About::Cost => a.go(Page::Costs, w, cx), _ => {} } }))
+        h_flex().id(("event", k)).role(Role::Button).aria_label(e.title.clone()).test_support().w_full().min_h(px(48.)).py(px(6.)).gap(px(12.)).cursor_pointer().hover(|s| s.text_color(hue(0x7cc4ff, 1.))).when(k > 0, |d| d.border_t_1().border_color(sheen(0.055))).on_click(cx.listener(move |a, _, w, cx| if there { a.show(&id, w, cx) } else { match kind { About::Ending => a.go(Page::Home, w, cx), About::Hand => a.go(Page::Drift, w, cx), About::Gap => a.go(Page::Blind, w, cx), About::Cost => a.go(Page::Costs, w, cx), About::Backup => a.go(Page::Move, w, cx), _ => {} } }))
             .child(if e.seen { div().size(px(9.)).flex_shrink_0() } else { dot(c) }).child(v_flex().flex_1().min_w_0().child(div().w_full().truncate().child(e.title.clone())).child(quiet(e.text.clone()).w_full().truncate())).child(quiet(ago(e.at)).flex_shrink_0()).into_any_element()
     }
     pub(super) fn watch_page(&self, cx: &mut Context<Self>) -> AnyElement {

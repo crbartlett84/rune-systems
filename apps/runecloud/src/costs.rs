@@ -36,7 +36,7 @@ pub fn gather(z: &Az, subs: &[Sub], things: &[Thing], today: Date, say: impl Fn(
         let rows = l.open(spot("Costs by day", s), d); let n = rows.len(); let mut odd = 0; for r in &rows { match (money(r), date(cell(r, "usagedate"))) { (Some(m), Some(at)) => c.days.push(Day { sub: s.id.clone(), service: t(cell(r, "servicename")), day: at, money: m, cur: t(cell(r, "currency")) }), _ => odd += 1 } } if odd > 0 { l.note(spot("Costs by day", s), Trouble::new(How::Partial, format!("{odd} of {n} lines didn't make sense, so they aren't counted."))); }
         for b in l.open(spot("Budgets", s), b) { let p = &b["properties"]; c.budgets.push(Budget { sub: s.id.clone(), name: t(&b["name"]), grain: t(&p["timeGrain"]), limit: p["amount"].as_f64().unwrap_or(0.), spent: p["currentSpend"]["amount"].as_f64().unwrap_or(0.), forecast: p["forecastSpend"]["amount"].as_f64(), cur: t(&p["currentSpend"]["unit"]) }); }
     }
-    c.reads = l.close(); c
+    c.reads = l.close(); crate::logs::noted("Read the costs", &format!("{} subscriptions", subs.len()), &format!("{} questions asked, {} not answered in full", c.reads.len(), c.gaps().count())); c
 }
 
 #[derive(Debug, Clone, PartialEq)] pub enum By { Sub, Service, Group, Thing, Tag(String) }

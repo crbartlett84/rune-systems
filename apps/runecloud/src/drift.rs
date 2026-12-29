@@ -44,7 +44,7 @@ pub fn gather(git: &Git, z: &Az, repos: &[Repo], stores: &[Store], say: impl Fn(
         for k in boxes { let likely = k.contains("state") || k.contains("terraform"); let at = Spot::new("Terraform state", &format!("{a}/{k}"), &format!("{a}/{k}")).fix(ROLE); let names: Vec<String> = l.open(at.clone(), z.blobs(&a, &format!("/{}?restype=container&comp=list", coded(&k)), "Blob")).into_iter().filter(|n| n.contains("tfstate") || likely && !n.contains('.')).collect(); if names.is_empty() && likely && !l.bad("Terraform state", &format!("{a}/{k}")) { l.note(at, Trouble::new(How::Hidden, "There's no state file in it.")); }
             for n in names { let full = format!("{a}/{k}/{n}"); keep(&mut l, Spot::new("Terraform state", &full, &full).fix(ROLE), z.blob(&a, &format!("/{}/{}", coded(&k), coded(&n).replace("%2F", "/")))); } }
     }
-    c.reads = l.close(); c
+    c.reads = l.close(); crate::logs::noted("Read repos and Terraform state", &format!("{} repos, {} state files", c.repos.len(), c.states.len()), &format!("{} questions asked, {} not answered in full", c.reads.len(), c.gaps().count())); c
 }
 
 /// Changed by a person, on something Terraform looks after, and not put back since.

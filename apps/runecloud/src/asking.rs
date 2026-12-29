@@ -22,7 +22,7 @@ impl Asking {
     pub fn pinned(&self, on: bool) -> bool { on && self.form.is_none() }
 }
 impl RuneCloud {
-    fn ready(&self, t: Topic) -> bool { match t { Topic::Plan => matches!(self.plan, Some(Ok(_))), Topic::Costs => self.inv.costs.at != 0, Topic::Drift => self.inv.at != 0 && !self.inv.code.states.is_empty(), Topic::Blind => self.inv.at != 0 || self.inv.code.at != 0, Topic::Inventory => self.inv.at != 0, Topic::Notices => self.inv.health.at != 0 } }
+    fn ready(&self, t: Topic) -> bool { match t { Topic::Plan => matches!(self.plan, Some(Ok(_))), Topic::Costs => self.inv.costs.at != 0, Topic::Drift => self.inv.at != 0 && !self.inv.code.states.is_empty(), Topic::Blind => self.inv.at != 0 || self.inv.code.at != 0, Topic::Inventory => self.inv.at != 0, Topic::Move => self.inv.at != 0, Topic::Notices => self.inv.health.at != 0 } }
     /// From another page: ask about what's on it.
     pub(super) fn ask_about(&self, t: Topic, cx: &mut Context<Self>) -> Option<Button> { self.keep.ai.on.then(|| Button::new("ask-about").secondary().icon(IconName::Sparkles).label("Ask about this").on_click(cx.listener(move |a, _, w, cx| { if a.asking.live.is_none() && a.asking.draft.is_none() { a.asking.topics = vec![t]; } if a.asking.form.as_ref().is_some_and(|f| !f.trying) { a.asking.form = None; } a.go(Page::Ask, w, cx); a.asking.say.update(cx, |s, cx| s.focus(w, cx)); }))) }
     fn fresh(&mut self) { let k = &mut self.asking; k.stop.store(true, Ordering::Relaxed); k.run += 1; k.chat.clear(); k.live = None; k.draft = None; k.swaps = Swaps::default(); }
