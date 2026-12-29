@@ -54,6 +54,8 @@ jobs:
         run: /tmp/v/bin/pip install -q pillow && NO_PROXY=127.0.0.1 /tmp/v/bin/python apps/runehearth/tests/more.py ./runehearth-linux-x64
       - name: The image answers
         run: docker run -d --name hearth -p 8430:8430 -e PUID=1000 -e PGID=1000 runehearth && sleep 4 && curl -fsS localhost:8430/api/v1/start
+      - name: The Windows app's client, against it
+        run: RUNEHEARTH_BIN=$PWD/runehearth-linux-x64 cargo test --locked -p runehearth-windows
       - uses: actions/upload-artifact@v4
         with: { name: RuneHearth-linux-x64, path: runehearth-linux-x64 }
   windows:
@@ -65,23 +67,23 @@ jobs:
         run: rustup toolchain install 1.101.0 --profile minimal && rustup default 1.101.0
       - uses: Swatinem/rust-cache@v2
       - name: Test the engine
-        run: cargo test --locked -p runeflow -p runetrail -p runepulse --lib
+        run: cargo test --locked -p runeflow -p runetrail -p runepulse -p runehearth-windows --lib
       - name: Build
-        run: cargo build --locked --release -p runeflow -p runetrail -p runevault -p runepulse
+        run: cargo build --locked --release -p runeflow -p runetrail -p runevault -p runepulse -p runehearth-windows
       - name: Needs nothing installed
         shell: pwsh
         run: |
-          foreach ($exe in 'runeflow', 'runeflow-cli', 'runetrail', 'runevault', 'runepulse') {
+          foreach ($exe in 'runeflow', 'runeflow-cli', 'runetrail', 'runevault', 'runepulse', 'runehearth-windows') {
             $text = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes("target\release\$exe.exe"))
             if ($text -match '(?i)(VCRUNTIME|MSVCP)\d+(_\d)?\.dll') { "$exe.exe needs $($Matches[0]), which a fresh PC doesn't have"; exit 1 }
           }
       - name: Opens and closes
         shell: pwsh
         run: |
-          foreach ($app in 'RuneFlow', 'RuneTrail', 'RuneVault', 'RunePulse') {
+          foreach ($app in 'RuneFlow', 'RuneTrail', 'RuneVault', 'RunePulse', 'RuneHearth-windows') {
             $p = if ($app -eq 'RuneTrail') { Start-Process target\release\$app.exe -ArgumentList C:\Windows\Logs, C:\Windows\INF\setupapi.dev.log, C:\nothing-here.log -PassThru } else { Start-Process target\release\$app.exe -PassThru }
-            foreach ($i in 1..60) { Start-Sleep -Milliseconds 500; $p.Refresh(); if ($p.HasExited -or $p.MainWindowTitle -like "*$app*") { break } }
-            if ($p.HasExited -or $p.MainWindowTitle -notlike "*$app*") { "${app}: no window (exited: $($p.HasExited))"; exit 1 }
+            foreach ($i in 1..60) { Start-Sleep -Milliseconds 500; $p.Refresh(); if ($p.HasExited -or $p.MainWindowTitle -like "*$($app -replace '-windows')*") { break } }
+            if ($p.HasExited -or $p.MainWindowTitle -notlike "*$($app -replace '-windows')*") { "${app}: no window (exited: $($p.HasExited))"; exit 1 }
             Start-Sleep 5; $p.Refresh()
             if (!$p.Responding) { "$app stopped responding"; exit 1 }
             $p.CloseMainWindow() | Out-Null
@@ -115,6 +117,9 @@ jobs:
           Copy-Item target\release\runevault.exe, LICENSE RuneVault
           New-Item -ItemType Directory RunePulse | Out-Null
           Copy-Item target\release\runepulse.exe, LICENSE RunePulse
+          New-Item -ItemType Directory RuneHearth | Out-Null
+          Copy-Item target\release\runehearth-windows.exe RuneHearth\RuneHearth.exe
+          Copy-Item LICENSE RuneHearth
       - uses: actions/upload-artifact@v4
         with:
           name: RuneFlow-windows-x64
@@ -134,4 +139,9 @@ jobs:
         with:
           name: RunePulse-windows-x64
           path: RunePulse
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RuneHearth-windows-x64
+          path: RuneHearth
           if-no-files-found: error
