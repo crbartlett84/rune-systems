@@ -29,11 +29,11 @@ jobs:
       - name: Test the rules
         run: cargo test --locked -p runemill --lib
       - name: Build the image
-        run: docker build -f apps/runemill/Dockerfile -t runemill . && docker create --name x runemill && docker cp x:/usr/local/bin/runemill runemill-linux-x64 && docker rm x
+        run: docker build -f apps/runemill/Dockerfile -t runemill . && docker create --name pick-mill runemill && docker cp pick-mill:/usr/local/bin/runemill runemill-linux-x64 && docker rm pick-mill
       - name: Real videos, stops, restarts, passwords and permissions
         run: sudo python3 apps/runemill/tests/mill.py ./runemill-linux-x64
       - name: The image answers
-        run: docker run -d --name m -p 8420:8420 -e PUID=1000 -e PGID=1000 runemill && sleep 5 && curl -fsS localhost:8420/api/health && docker exec m ffmpeg -hide_banner -encoders | grep -E "h264_(nvenc|qsv|vaapi)"
+        run: docker run -d --name mill -p 8420:8420 -e PUID=1000 -e PGID=1000 runemill && sleep 5 && curl -fsS localhost:8420/api/health && docker exec mill ffmpeg -hide_banner -encoders | grep -E "h264_(nvenc|qsv|vaapi)"
       - uses: actions/upload-artifact@v4
         with: { name: RuneMill-linux-x64, path: runemill-linux-x64 }
   runehearth:
@@ -47,11 +47,13 @@ jobs:
       - name: Test the rules
         run: cargo test --locked -p runehearth --lib
       - name: Build the image
-        run: docker build -f apps/runehearth/Dockerfile -t runehearth . && docker create --name x runehearth && docker cp x:/usr/local/bin/runehearth runehearth-linux-x64 && docker rm x
+        run: docker build -f apps/runehearth/Dockerfile -t runehearth . && docker create --name pick-hearth runehearth && docker cp pick-hearth:/usr/local/bin/runehearth runehearth-linux-x64 && docker rm pick-hearth
       - name: People, boards, chat, notifications and pulling the plug
         run: python3 -m venv /tmp/v && /tmp/v/bin/pip install -q cryptography && /tmp/v/bin/python apps/runehearth/tests/home.py ./runehearth-linux-x64
+      - name: Files, meals, screens, timers, and pretend versions of everything outside
+        run: /tmp/v/bin/pip install -q pillow && NO_PROXY=127.0.0.1 /tmp/v/bin/python apps/runehearth/tests/more.py ./runehearth-linux-x64
       - name: The image answers
-        run: docker run -d --name h -p 8430:8430 -e PUID=1000 -e PGID=1000 runehearth && sleep 4 && curl -fsS localhost:8430/api/v1/start
+        run: docker run -d --name hearth -p 8430:8430 -e PUID=1000 -e PGID=1000 runehearth && sleep 4 && curl -fsS localhost:8430/api/v1/start
       - uses: actions/upload-artifact@v4
         with: { name: RuneHearth-linux-x64, path: runehearth-linux-x64 }
   windows:
