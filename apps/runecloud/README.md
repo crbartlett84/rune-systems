@@ -44,6 +44,33 @@ changes. If a role waiting in PIM would fix it, RuneCloud says which.
 
 It can't list a thing that nothing mentions and that Azure doesn't show you.
 
+## Network
+
+![Contoso's networks: a hub with a firewall and a gateway, five networks peered with it, one that can't be opened, and two offices, one of them cut off](docs/network.webp)
+
+Ctrl+N. Everything here comes from settings RuneCloud has already read. It sends no traffic.
+
+**Map** shows your networks, their subnets and what joins them, with what's worth a look above it: addresses used twice, a
+peering or connection that's down, a subnet that's nearly full, one with no security group, a route to an address nothing
+has. A network you can't open is on it too, with the addresses its peering gives away. Save it as a picture, or as a
+[draw.io](https://www.drawio.com) file where every network and subnet is a shape you can move.
+
+**Can this reach that?** follows traffic from a machine, subnet, address or the internet to another, on a port, through
+security groups, routes and peerings, and back again.
+
+![A payroll machine to a web server: can't tell, because it goes through a firewall, and replies may have no way back](docs/reach.webp)
+
+The answer is yes, no or can't tell. **Can't tell** means part of the way can't be seen: a firewall whose rules RuneCloud
+doesn't read, a route table you have no access to, or the far side of a gateway. RuneCloud never turns that into a yes. It
+doesn't check firewalls inside a machine, or whether anything is listening. IPv6, Azure Firewall's own rules, how a Virtual
+WAN hub routes, and rules from Azure Virtual Network Manager aren't checked yet.
+
+**Addresses** lists every range in use and finds free ones of the size you need. It only knows what Azure knows, so check
+with whoever runs your addresses first.
+
+The **as-built document** is the sixth report: the picture, every network, subnet, joining, route and rule, as Word or a web
+page.
+
 ## Watch
 
 Turn it on and RuneCloud reads Azure every hour, every 4 hours or once a day, and tells you what's new:
@@ -253,7 +280,7 @@ What can move comes from [Azure resource types for move operations](https://lear
 
 ![The monthly summary: what it cost, where the month is heading, and what needs attention, with an opening written above it](docs/report.webp)
 
-Ctrl+E. Five reports, each written for the person who'll read it. Save one as Word, or as a web page that opens offline and
+Ctrl+E. Six reports, each written for the person who'll read it. Save one as Word, or as a web page that opens offline and
 prints. RuneCloud sends nothing to anyone.
 
 | Report | For | What's in it |
@@ -263,6 +290,7 @@ prints. RuneCloud sends nothing to anyone.
 | **Audit pack** | Auditors and security | Changes RuneCloud carried out and who approved them, changes made by hand, what's open to the internet, secrets that end, machines without a backup, and the audit log |
 | **Change record** | The change board, afterwards | What was approved, what happened to each thing, and what the check afterwards found |
 | **Move readiness** | The people whose things move | Whether it would work, what to do first, and who to tell |
+| **Network as-built** | Whoever looks after the network next | The map, and every network, subnet, route and rule |
 
 Every report about Azure ends with **what it doesn't show**: each place RuneCloud couldn't read, and whether someone has
 looked into it. If costs or backups couldn't be read, it says that, and not that there are none. The audit pack isn't a
