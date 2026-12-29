@@ -1,8 +1,8 @@
 # RuneCloud
 
 What's in Azure, what's there that you can't see, what it costs, and what a Terraform plan would really do. For Windows. Run
-`RuneCloud.exe`; there's nothing to install for the app itself. **It only reads.** It has no way to change Azure or to
-apply a plan.
+`RuneCloud.exe`; there's nothing to install for the app itself. It has no way to change Azure or to
+apply a plan. **It only reads, unless you let it propose changes**, and then all it can do is open draft pull requests and comment on tasks.
 
 ## Setup
 
@@ -74,7 +74,7 @@ private endpoints, and snapshots older than 90 days. **Copy as a table** pastes 
 Paste the address of a repo on GitHub, GitHub Enterprise or Azure DevOps. RuneCloud shows its latest pipeline runs on the
 main branch, which ones are waiting for someone's approval, and the open pull requests with how their checks went.
 
-It never writes to a repo, and it keeps no tokens. GitHub sign-ins belong to the GitHub CLI, which Setup can install, and
+It never writes to a repo unless you turn on proposing (see Tasks), and it keeps no tokens. GitHub sign-ins belong to the GitHub CLI, which Setup can install, and
 Azure DevOps uses your Azure sign-in, so the account has to be from the organization's own tenant.
 
 ## Drift
@@ -109,6 +109,26 @@ sent, without your sign-in.
 
 Values Terraform marks as secret, and
 settings with names like password or key, are hidden everywhere.
+
+## Tasks
+
+Turns something you've been asked to do into a draft someone can review.
+
+1. **It lists what's assigned to you** in Azure DevOps projects and GitHub repos on the Repos page, and any other board you add.
+2. **You pick one, and your model drafts it** (see Ask). It gets the task, its comments, your rules, the Terraform in the repo and, if you like, what's in Azure. You see all of that before it goes. If it needs to know something, it asks.
+3. **RuneCloud checks the draft itself.** It won't go on with one that runs programs, fetches things from the internet, spells out a secret, brings in a module or provider from someone it doesn't know, or that Terraform can't read. It points out anything taken out of the code, because Terraform would destroy it. Drafts can only touch Terraform files, templates and notes, never pipelines.
+4. **You can make a plan** on this PC. Terraform runs on a copy of the repo that's deleted afterwards, with your Azure sign-in, without locking the state, and applies nothing. The plan is checked against your rules and priced, like any other. Terraform can run code that's already in your repo, as it would in your pipeline.
+5. **You can propose it.** This is off until you turn on **Let RuneCloud propose changes**. You see the title, the branch and every word first. Then it makes a branch starting with `runecloud/`, one commit and a draft pull request linked to the task, and can say so on the task. If the main branch has moved since the draft, it stops.
+
+RuneCloud can't merge, approve or apply. Your pipeline and a reviewer do that.
+
+**When Terraform isn't the answer**, like restarting a server, you get a PowerShell or Azure CLI script with a dry run, how to undo it, and what Terraform won't match afterwards. RuneCloud points out anything that deletes, changes access or skips a question. It never runs the script. It opens Cloud Shell for you to paste it into.
+
+**The change log** keeps what was proposed, what the plan said, who approved it and how it ended, and copies as a table.
+
+Tasks and comments can be written by anyone, so the model is told to treat them as a record. Read the draft all the same.
+
+You need permission to view work items, and to contribute to the repo and its pull requests if you propose. GitHub only allows draft pull requests on some plans. If yours doesn't, RuneCloud says so rather than open an ordinary one.
 
 ## Ask
 
@@ -160,7 +180,7 @@ that couldn't be checked. `plan.json` can hold secrets, so don't keep it as an a
 
 ## What it leaves on the PC
 
-The last inventory, costs and repos read, your settings, the blind spots you know about, an AI key if you gave one, and what Watch has mentioned, in `%APPDATA%\Rune Systems\RuneCloud`, locked to your
+The last inventory, costs and repos read, your settings, the blind spots you know about, an AI key if you gave one, what Watch has mentioned, and the change log, in `%APPDATA%\Rune Systems\RuneCloud`, locked to your
 Windows account. Sign-ins stay with the Azure CLI and the GitHub CLI. It asks key vaults for names and dates, never values. Turning Watch on adds a Start menu shortcut, because Windows only shows notifications from programs that have one.
 
 Free and open source under the GPL v3.

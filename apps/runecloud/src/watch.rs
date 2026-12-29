@@ -21,7 +21,7 @@ impl Health { pub fn gaps(&self) -> impl Iterator<Item = &Read> { self.reads.ite
 fn when(v: &Value) -> Option<i64> { let n = match v { Value::String(s) => match s.parse::<jiff::Timestamp>() { Ok(t) => return Some(t.as_second()).filter(|t| *t > 0), Err(_) => s.parse::<i64>().ok()? }, v => v.as_i64()? }; let s = if n > 100_000_000_000_000_000 { n / 10_000_000 - 62_135_596_800 } else if n > 100_000_000_000 { n / 1000 } else { n }; (s > 0 && s < 32_503_680_000).then_some(s) }
 fn field<'a>(p: &'a Value, k: &str) -> &'a Value { p.as_object().and_then(|o| o.iter().find(|(n, _)| n.eq_ignore_ascii_case(k))).map_or(&Value::Null, |x| x.1) }
 /// Words out of a bit of HTML.
-fn words(s: &str) -> String {
+pub(crate) fn words(s: &str) -> String {
     let mut o = String::new(); let mut inside = false; for c in s.chars() { match c { '<' => { inside = true; o.push(' '); } '>' if inside => inside = false, c if !inside => o.push(c), _ => {} } }
     for (a, b) in [("&nbsp;", " "), ("&lt;", "<"), ("&gt;", ">"), ("&quot;", "\""), ("&#39;", "'"), ("&rsquo;", "'"), ("&ndash;", "-"), ("&amp;", "&")] { o = o.replace(a, b); } o.split_whitespace().collect::<Vec<_>>().join(" ").replace(" .", ".").replace(" ,", ",")
 }

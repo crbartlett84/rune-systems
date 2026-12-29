@@ -1,4 +1,4 @@
-//! Reads Azure and Terraform plans. It never changes either.
+//! Reads Azure and Terraform plans, and never changes either. With leave, it can propose a change as a draft pull request.
 pub mod answer;
 pub mod ask;
 pub mod azure;
@@ -9,6 +9,7 @@ pub mod plan;
 pub mod price;
 pub mod repos;
 pub mod rules;
+pub mod tasks;
 pub mod tools;
 pub mod watch;
 #[cfg(any(test, feature = "pretend"))] pub mod pretend;

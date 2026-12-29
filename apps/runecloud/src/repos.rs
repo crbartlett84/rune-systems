@@ -1,9 +1,9 @@
-//! Where the Terraform lives: GitHub, GitHub Enterprise and Azure DevOps. Every call here only reads.
+//! Where the Terraform lives: GitHub, GitHub Enterprise and Azure DevOps. Everything here only reads, except the few calls that take a `Leave`.
 //!
 //! Sign-ins belong to the GitHub CLI and the Azure CLI. RuneCloud asks them for a token each time and keeps none.
 use crate::{answer::{Answer, How, Trouble}, azure, tools::{self, Kind}};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::{sync::Mutex, thread};
 
 pub const DEVOPS: &str = "dev.azure.com"; const DEVOPS_ID: &str = "499b84ac-1321-427f-aa17-267ca6975798";
@@ -32,6 +32,9 @@ impl State { pub fn word(self) -> &'static str { match self { State::Good => "Pa
 fn t(v: &Value) -> String { v.as_str().unwrap_or("").to_string() }
 fn when(v: &Value) -> i64 { v.as_str().and_then(|s| s.parse::<jiff::Timestamp>().ok()).map_or(0, |t| t.as_second()) }
 
+/// Permission to write to a repo or a task. There's no way to make one except from the person's own switch.
+pub struct Leave(());
+impl Leave { pub fn given(switch: bool) -> Option<Self> { switch.then_some(Self(())) } }
 type Tokens = Box<dyn Fn(&Repo) -> Result<String, String> + Send + Sync>;
 pub struct Git { a: ureq::Agent, tokens: Tokens, held: Mutex<Vec<(String, String)>>, fake: Option<String> }
 impl Default for Git { fn default() -> Self { Self { a: azure::agent(), tokens: Box::new(|r| if r.devops() { azure::token_for(DEVOPS_ID) } else { gh_token(&r.host) }), held: Mutex::default(), fake: None } } }
@@ -43,22 +46,50 @@ impl Git {
     fn base(&self, r: &Repo) -> String {
         match (&self.fake, r.devops()) { (Some(b), true) => format!("{b}/ado/{}/{}", coded(&r.owner), coded(&r.project)), (Some(b), _) => format!("{b}/gh/repos/{}/{}", r.owner, r.name), (_, true) => format!("https://{DEVOPS}/{}/{}", coded(&r.owner), coded(&r.project)), _ => { let h = match r.host.as_str() { "github.com" => "https://api.github.com".into(), h if h.ends_with(".ghe.com") => format!("https://api.{h}"), h => format!("https://{h}/api/v3") }; format!("{h}/repos/{}/{}", r.owner, r.name) } }
     }
-    fn get(&self, r: &Repo, path: &str, accept: &str) -> Result<String, Trouble> {
-        let k = format!("{}/{}", r.host, if r.devops() { "" } else { &r.owner }); let had = self.held.lock().unwrap().iter().find(|h| h.0 == k).map(|h| h.1.clone()); let token = match had { Some(t) => t, None => { let t = (self.tokens)(r).map_err(|e| Trouble::new(How::Denied, e))?; self.held.lock().unwrap().push((k, t.clone())); t } }; let url = format!("{}{path}", self.base(r)); let mut last = Trouble::new(How::Failed, "It kept failing.");
-        for go in 0..3u32 {
-            let mut x = self.a.get(&url).header("Authorization", format!("Bearer {token}")).header("Accept", accept).header("X-GitHub-Api-Version", "2022-11-28").call().map_err(azure::unreached)?; let code = x.status().as_u16(); let head = |n: &str| x.headers().get(n).and_then(|h| h.to_str().ok()).unwrap_or("").to_string(); let (sso, left) = (head("x-github-sso"), head("x-ratelimit-remaining")); let html = head("content-type").contains("text/html");
+    fn get(&self, r: &Repo, path: &str, accept: &str) -> Result<String, Trouble> { self.call(r, &format!("{}{path}", self.base(r)), accept, None) }
+    /// A question that's too long for an address. It changes nothing.
+    pub fn ask(&self, r: &Repo, path: &str, body: &Value) -> Result<Value, Trouble> { self.call(r, &format!("{}{path}", self.base(r)), "application/json", Some((body, 3))).and_then(sense) }
+    /// Sent once, so nothing is ever made twice.
+    fn write(&self, _: &Leave, r: &Repo, path: &str, body: &Value) -> Result<Value, String> { self.call(r, &format!("{}{path}", self.base(r)), "application/json", Some((body, 1))).and_then(sense).map_err(|e| e.why) }
+    fn call(&self, r: &Repo, url: &str, accept: &str, body: Option<(&Value, u32)>) -> Result<String, Trouble> {
+        let k = format!("{}/{}", r.host, if r.devops() { "" } else { &r.owner }); let had = self.held.lock().unwrap().iter().find(|h| h.0 == k).map(|h| h.1.clone()); let token = match had { Some(t) => t, None => { let t = (self.tokens)(r).map_err(|e| Trouble::new(How::Denied, e))?; self.held.lock().unwrap().push((k, t.clone())); t } }; let mut last = Trouble::new(How::Failed, "It kept failing.");
+        for go in 0..body.map_or(3, |b| b.1) {
+            let auth = format!("Bearer {token}"); let mut x = match body { None => self.a.get(url).header("Authorization", auth).header("Accept", accept).header("X-GitHub-Api-Version", "2022-11-28").call(), Some((b, _)) => self.a.post(url).header("Authorization", auth).header("Accept", accept).header("X-GitHub-Api-Version", "2022-11-28").send_json(b) }.map_err(azure::unreached)?; let code = x.status().as_u16(); let head = |n: &str| x.headers().get(n).and_then(|h| h.to_str().ok()).unwrap_or("").to_string(); let (sso, left) = (head("x-github-sso"), head("x-ratelimit-remaining")); let html = head("content-type").contains("text/html");
             let body = x.body_mut().with_config().limit(100 << 20).read_to_string().map_err(|_| Trouble::new(How::Failed, "The answer was cut off or made no sense.")); let who = if r.devops() { "Azure DevOps" } else { "GitHub" };
             match code {
                 // Azure DevOps shows a sign-in page rather than saying no.
-                200 if !(r.devops() && html) => return body, 200 | 203 | 302 | 401 => return Err(Trouble::new(How::Denied, format!("{who} doesn't accept this sign-in.{}", if r.devops() { " It has to be an account from the organization's own tenant." } else { "" }))),
+                200 | 201 if !(r.devops() && html) => return body, 200 | 203 | 302 | 401 => return Err(Trouble::new(How::Denied, format!("{who} doesn't accept this sign-in.{}", if r.devops() { " It has to be an account from the organization's own tenant." } else { "" }))),
                 403 if !sso.is_empty() => return Err(Trouble::new(How::Denied, "The organization wants you to approve this sign-in for single sign-on. In Setup, sign in to GitHub again and choose the organization.")), 403 | 429 if left == "0" || code == 429 => return Err(Trouble::new(How::Failed, format!("{who} says it's been asked too much. Read again in an hour."))), 403 => return Err(Trouble::new(How::Denied, "You don't have permission.")),
-                404 => return Err(Trouble::new(How::Hidden, format!("{who} says it isn't there. It says the same about things you aren't allowed to see."))), c => { last = Trouble::new(How::Failed, format!("{who} answered with error {c}.")); if self.fake.is_none() { thread::sleep(std::time::Duration::from_secs(1 << go)); } }
+                404 => return Err(Trouble::new(How::Hidden, format!("{who} says it isn't there. It says the same about things you aren't allowed to see."))), c @ (400 | 409 | 422) if body.is_ok() => { let v: Value = serde_json::from_str(body.as_deref().unwrap_or("")).unwrap_or(Value::Null); let m = v["errors"][0]["message"].as_str().or(v["message"].as_str()).unwrap_or(""); return Err(Trouble::new(How::Failed, format!("{who} wouldn't take it (error {c}). It said: {}", m.chars().take(300).collect::<String>()))); } c => { last = Trouble::new(How::Failed, format!("{who} answered with error {c}.")); if self.fake.is_none() { thread::sleep(std::time::Duration::from_secs(1 << go)); } }
             }
         }
         Err(last)
     }
-    fn json(&self, r: &Repo, path: &str) -> Result<Value, Trouble> { serde_json::from_str(&self.get(r, path, "application/json")?).map_err(|_| Trouble::new(How::Failed, "The answer was cut off or made no sense.")) }
-    fn list(&self, r: &Repo, path: &str, key: &str) -> Answer<Value> { match self.json(r, path) { Err(t) => Answer::no(t), Ok(v) => match (if key.is_empty() { &v } else { &v[key] }).as_array() { Some(a) => Answer::got(a.clone()), None => Answer::no(Trouble::new(How::Failed, "The answer had no list in it.")) } } }
+    pub fn json(&self, r: &Repo, path: &str) -> Result<Value, Trouble> { self.get(r, path, "application/json").and_then(sense) }
+    pub fn list(&self, r: &Repo, path: &str, key: &str) -> Answer<Value> { match self.json(r, path) { Err(t) => Answer::no(t), Ok(v) => match (if key.is_empty() { &v } else { &v[key] }).as_array() { Some(a) => Answer::got(a.clone()), None => Answer::no(Trouble::new(How::Failed, "The answer had no list in it.")) } } }
+    /// Who this sign-in is on GitHub.
+    pub fn me(&self, r: &Repo) -> Result<String, Trouble> { let b = self.base(r); let root = b.split("/repos/").next().unwrap_or(""); let v = sense(self.call(r, &format!("{root}/user"), "application/json", None)?)?; v["login"].as_str().map(String::from).ok_or_else(|| Trouble::new(How::Failed, "GitHub didn't say who's signed in.")) }
+    /// The commit a branch is at.
+    pub fn head(&self, r: &Repo, branch: &str) -> Result<String, Trouble> {
+        let v = if r.devops() { let v = self.json(r, &format!("/_apis/git/repositories/{}/refs?filter=heads/{}&api-version=7.1", coded(&r.name), coded(branch)))?; let want = format!("refs/heads/{branch}"); v["value"].as_array().into_iter().flatten().find(|x| x["name"] == want.as_str()).map(|x| t(&x["objectId"])) } else { self.json(r, &format!("/git/ref/heads/{}", coded(branch).replace("%2F", "/")))?["object"]["sha"].as_str().map(String::from) }; v.filter(|s| !s.is_empty()).ok_or_else(|| Trouble::new(How::Failed, format!("It doesn't say where {branch} is.")))
+    }
+    /// One commit on a new branch. Files are (path, new, text).
+    pub fn commit(&self, y: &Leave, r: &Repo, head: &str, branch: &str, message: &str, files: &[(String, bool, String)]) -> Result<(), String> {
+        if !branch.starts_with("runecloud/") { return Err("RuneCloud only writes to branches of its own.".into()); }
+        if r.devops() { let ch: Vec<Value> = files.iter().map(|(p, new, s)| json!({ "changeType": if *new { "add" } else { "edit" }, "item": { "path": format!("/{p}") }, "newContent": { "content": s, "contentType": "rawtext" } })).collect(); return self.write(y, r, &format!("/_apis/git/repositories/{}/pushes?api-version=7.1", coded(&r.name)), &json!({ "refUpdates": [{ "name": format!("refs/heads/{branch}"), "oldObjectId": head }], "commits": [{ "comment": message, "changes": ch }] })).map(|_| ()); }
+        let base = self.json(r, &format!("/git/commits/{head}")).map_err(|e| e.why)?; let sha = |v: Value| v["sha"].as_str().map(String::from).ok_or("GitHub's answer made no sense.".to_string()); let tree = sha(self.write(y, r, "/git/trees", &json!({ "base_tree": base["tree"]["sha"], "tree": files.iter().map(|(p, _, s)| json!({ "path": p, "mode": "100644", "type": "blob", "content": s })).collect::<Vec<_>>() }))?)?; let c = sha(self.write(y, r, "/git/commits", &json!({ "message": message, "tree": tree, "parents": [head] }))?)?; self.write(y, r, "/git/refs", &json!({ "ref": format!("refs/heads/{branch}"), "sha": c })).map(|_| ())
+    }
+    /// Always a draft. If drafts aren't allowed, it isn't opened as anything else.
+    #[allow(clippy::too_many_arguments)] pub fn open_draft(&self, y: &Leave, r: &Repo, from: &str, to: &str, title: &str, body: &str, item: Option<u64>) -> Result<(u64, String), String> {
+        if r.devops() { let v = self.write(y, r, &format!("/_apis/git/repositories/{}/pullrequests?api-version=7.1", coded(&r.name)), &json!({ "sourceRefName": format!("refs/heads/{from}"), "targetRefName": format!("refs/heads/{to}"), "title": title, "description": body.chars().take(3900).collect::<String>(), "isDraft": true, "workItemRefs": item.map(|i| json!({ "id": i.to_string() })).into_iter().collect::<Vec<_>>() }))?; let n = v["pullRequestId"].as_u64().ok_or("Azure DevOps' answer made no sense.")?; return Ok((n, format!("{}/pullrequest/{n}", r.url()))); }
+        let v = self.write(y, r, "/pulls", &json!({ "title": title, "head": from, "base": to, "body": body, "draft": true }))?; Ok((v["number"].as_u64().ok_or("GitHub's answer made no sense.")?, t(&v["html_url"])))
+    }
+    pub fn comment(&self, y: &Leave, r: &Repo, id: u64, text: &str, url: &str) -> Result<(), String> { let h = |s: &str| s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;"); if r.devops() { self.write(y, r, &format!("/_apis/wit/workItems/{id}/comments?api-version=7.1-preview.4"), &json!({ "text": format!("{}<br><a href=\"{url}\">{}</a>", h(text), h(url)) })) } else { self.write(y, r, &format!("/issues/{id}/comments"), &json!({ "body": format!("{text}\n\n{url}") })) }.map(|_| ()) }
+    /// How a pull request ended, who ended it and when. The time is 0 while it's open.
+    pub fn outcome(&self, r: &Repo, n: u64) -> Result<(String, String, i64), Trouble> {
+        if r.devops() { let v = self.json(r, &format!("/_apis/git/repositories/{}/pullrequests/{n}?api-version=7.1", coded(&r.name)))?; let yes: Vec<String> = v["reviewers"].as_array().into_iter().flatten().filter(|x| x["vote"].as_i64().unwrap_or(0) > 0).map(|x| t(&x["displayName"])).collect(); return Ok(match v["status"].as_str().unwrap_or("") { "completed" => (if yes.is_empty() { "Merged".into() } else { format!("Merged, approved by {}", yes.join(", ")) }, t(&v["closedBy"]["displayName"]), when(&v["closedDate"])), "abandoned" => ("Closed without merging".into(), t(&v["closedBy"]["displayName"]), when(&v["closedDate"])), _ => (if v["isDraft"] == true { "Draft".into() } else { "Waiting for review".into() }, String::new(), 0) }); }
+        let v = self.json(r, &format!("/pulls/{n}"))?; Ok(if v["merged"] == true { let yes = self.json(r, &format!("/pulls/{n}/reviews?per_page=100")).ok().map_or(vec![], |a| { let mut n: Vec<String> = a.as_array().into_iter().flatten().filter(|x| x["state"] == "APPROVED").map(|x| t(&x["user"]["login"])).collect(); n.sort(); n.dedup(); n }); (if yes.is_empty() { "Merged".into() } else { format!("Merged, approved by {}", yes.join(", ")) }, t(&v["merged_by"]["login"]), when(&v["merged_at"])) } else if v["state"] == "closed" { ("Closed without merging".into(), String::new(), when(&v["closed_at"])) } else { (if v["draft"] == true { "Draft".into() } else { "Waiting for review".into() }, String::new(), 0) })
+    }
     /// The branch everything is merged to.
     pub fn branch(&self, r: &Repo) -> Answer<String> { let (p, k) = if r.devops() { (format!("/_apis/git/repositories/{}?api-version=7.1", coded(&r.name)), "defaultBranch") } else { (String::new(), "default_branch") }; match self.json(r, &p) { Err(t) => Answer::no(t), Ok(v) => match v[k].as_str() { Some(b) => Answer::got(vec![b.trim_start_matches("refs/heads/").into()]), None => Answer::no(Trouble::new(How::Failed, "It doesn't say which branch is the main one. It may be empty.")) } } }
     /// Every file in it, as (path, what to ask for it by).
@@ -80,6 +111,7 @@ impl Git {
     }
 }
 
+fn sense(s: String) -> Result<Value, Trouble> { serde_json::from_str(&s).map_err(|_| Trouble::new(How::Failed, "The answer was cut off or made no sense.")) }
 /// Something declared in the code.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)] pub struct Block { pub kind: String, pub name: String, pub file: String, pub line: usize }
 /// Where the code says its state is kept. Empty parts are filled in somewhere RuneCloud can't see, like a pipeline's settings.
