@@ -56,6 +56,24 @@ Closing the window leaves it by the clock while Watch is on. It can start with W
 
 Microsoft's notices show up whether Watch is on or not. Outages, maintenance, retirements and security notices for your own subscriptions come from Azure Service Health, and big outages for everyone from [Azure's status page](https://azure.status.microsoft/en-us/status).
 
+## History
+
+RuneCloud keeps a snapshot each day it reads Azure. **History** (Ctrl+H) compares any two days, or a day with now: what's
+new, what was deleted, which settings changed from what to what, and who did it if Azure still says. Under that are the
+figures over time: resources, costs, blind spots, machines without a backup, and what's open to the internet.
+
+**Something is only called deleted if RuneCloud could look where it used to be.** If you've lost access, it's listed as
+"Can't be seen any more" instead. What you've just gained access to is "Seen for the first time", not new.
+
+Azure tells who made a change for 14 days, so for older ones there may be no name. Every day is kept for 90 days, then the
+first of each month for two years. Passwords and keys found in settings are hidden before a snapshot is kept.
+
+## Owners
+
+**Inventory, Owners** lists each resource group and who looks after it, with those that have nobody first. Names come from
+tags such as `owner` or `contact`, on the thing or its resource group. You can set one by hand, which stays in RuneCloud
+and changes nothing in Azure. Owners also show beside idle costs and missing backups.
+
 ## Costs
 
 After the inventory, RuneCloud asks what each subscription has cost this month and last. It shows the month so far, where
@@ -225,7 +243,7 @@ Neither holds sign-ins, keys, secret values, what's in a file, or what was said 
 
 ## What it leaves on the PC
 
-The last inventory, costs and repos read, your settings, the blind spots you know about, an AI key if you gave one, what Watch has mentioned, and the change log, in `%APPDATA%\Rune Systems\RuneCloud`, locked to your
+The last inventory, a snapshot of each day, the owners you set, costs and repos read, your settings, the blind spots you know about, an AI key if you gave one, what Watch has mentioned, and the change log, in `%APPDATA%\Rune Systems\RuneCloud`, locked to your
 Windows account. Sign-ins stay with the Azure CLI and the GitHub CLI. It asks key vaults for names and dates, never values. Turning Watch on adds a Start menu shortcut, because Windows only shows notifications from programs that have one.
 
 Free and open source under the GPL v3.

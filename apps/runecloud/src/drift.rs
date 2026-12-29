@@ -56,7 +56,7 @@ pub fn gather(git: &Git, z: &Az, repos: &[Repo], stores: &[Store], say: impl Fn(
 /// Whether someone did this themselves, rather than a pipeline or Azure.
 pub fn person(c: &Change) -> bool { (c.by_type == "User" || c.by_type.is_empty() && c.by.contains('@')) && !c.with.to_lowercase().contains("terraform") }
 /// Settings Azure moves by itself.
-fn quiet(p: &str) -> bool { let l = p.to_lowercase(); ["provisioningstate", "etag", "systemdata", "properties.extended", "lastmodified", "changedtime", "createdtime", "timecreated", "instanceview", "tags.hidden-", "resourceguid", "uniqueid", "currentserviceobjective", "maxlogsize"].iter().any(|w| l.contains(w)) }
+pub(crate) fn quiet(p: &str) -> bool { let l = p.to_lowercase(); ["provisioningstate", "etag", "systemdata", "properties.extended", "lastmodified", "changedtime", "createdtime", "timecreated", "instanceview", "tags.hidden-", "resourceguid", "uniqueid", "currentserviceobjective", "maxlogsize"].iter().any(|w| l.contains(w)) }
 /// Things Azure or something else in the inventory made for itself.
 fn made_by_azure(x: &Thing, v: &Inventory) -> bool {
     if !x.by.is_empty() || !x.props["privateEndpoint"]["id"].is_null() || x.props["managedBy"].is_string() { return true; } if ["microsoft.network/networkwatchers", "microsoft.alertsmanagement/smartdetectoralertrules", "microsoft.compute/virtualmachines/extensions", "microsoft.compute/restorepointcollections", "microsoft.security/automations"].contains(&x.kind.as_str()) || x.kind == "microsoft.sql/servers/databases" && x.name.ends_with("master") { return true; }
