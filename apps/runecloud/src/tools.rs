@@ -1,0 +1,78 @@
+//! The programs RuneCloud leans on: whether they're here, whether they work, and getting them if not.
+use crate::azure;
+use serde_json::Value;
+use std::{path::{Path, PathBuf}, process::{Command, Stdio}};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)] pub enum Kind { Azure, Terraform, Tofu, Winget }
+impl Kind {
+    pub fn name(self) -> &'static str { match self { Kind::Azure => "Azure CLI", Kind::Terraform => "Terraform", Kind::Tofu => "OpenTofu", Kind::Winget => "winget" } }
+    fn file(self) -> &'static str { match self { Kind::Azure => if cfg!(windows) { "az.cmd" } else { "az" }, Kind::Terraform => if cfg!(windows) { "terraform.exe" } else { "terraform" }, Kind::Tofu => if cfg!(windows) { "tofu.exe" } else { "tofu" }, Kind::Winget => "winget.exe" } }
+    /// What winget calls it.
+    pub fn package(self) -> &'static str { match self { Kind::Azure => "Microsoft.AzureCLI", Kind::Terraform => "Hashicorp.Terraform", Kind::Tofu => "OpenTofu.Tofu", Kind::Winget => "" } }
+    /// The maker's own page, for when winget can't.
+    pub fn page(self) -> &'static str { match self { Kind::Azure => "https://learn.microsoft.com/cli/azure/install-azure-cli-windows", Kind::Terraform => "https://developer.hashicorp.com/terraform/install", Kind::Tofu => "https://opentofu.org/docs/intro/install/", Kind::Winget => "https://learn.microsoft.com/windows/package-manager/winget/" } }
+}
+/// A program that was just installed isn't on this process's PATH yet, so Windows is asked for its latest one too.
+fn folders() -> Vec<PathBuf> {
+    let mut v: Vec<PathBuf> = std::env::var_os("PATH").map(|p| std::env::split_paths(&p).collect()).unwrap_or_default();
+    #[cfg(windows)] {
+        for p in registry_paths() { v.extend(std::env::split_paths(&p)); }
+        for (base, rest) in [("ProgramFiles", r"Microsoft SDKs\Azure\CLI2\wbin"), ("ProgramFiles(x86)", r"Microsoft SDKs\Azure\CLI2\wbin"), ("LOCALAPPDATA", r"Microsoft\WinGet\Links"), ("LOCALAPPDATA", r"Microsoft\WindowsApps")] { if let Some(b) = std::env::var_os(base) { v.push(PathBuf::from(b).join(rest)); } }
+    }
+    // A relative one would mean whatever folder we happen to be in, like the one a plan came from.
+    v.retain(|p| p.is_absolute()); v
+}
+#[cfg(windows)] fn registry_paths() -> Vec<String> {
+    use windows_sys::Win32::System::Registry::*; let w = |s: &str| s.encode_utf16().chain([0]).collect::<Vec<u16>>(); let mut out = vec![];
+    for (root, key) in [(HKEY_CURRENT_USER, "Environment"), (HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment")] {
+        let mut b = vec![0u16; 32768]; let mut n = (b.len() * 2) as u32; if unsafe { RegGetValueW(root, w(key).as_ptr(), w("Path").as_ptr(), RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ, std::ptr::null_mut(), b.as_mut_ptr().cast(), &mut n) } == 0 { b.truncate(n as usize / 2); while b.last() == Some(&0) { b.pop(); } out.push(String::from_utf16_lossy(&b)); }
+    }
+    out
+}
+/// Winget's own entry is a stand-in that can be run but not looked at, so being there has to be enough.
+pub fn find(k: Kind) -> Option<PathBuf> {
+    #[cfg(feature = "pretend")] if std::env::var("RUNECLOUD_WITHOUT").is_ok_and(|x| x.split(',').any(|x| x == k.name())) { return None; }
+    folders().into_iter().map(|d| d.join(k.file())).find(|p| if k == Kind::Winget { p.symlink_metadata().is_ok() } else { p.is_file() })
+}
+/// Ready to run without a window, or none if it isn't here.
+pub fn command(k: Kind) -> Option<Command> { let mut c = Command::new(find(k)?); c.stdin(Stdio::null()); hide(&mut c); Some(c) }
+fn hide(_c: &mut Command) { #[cfg(windows)] { use std::os::windows::process::CommandExt; _c.creation_flags(0x0800_0000); } }
+
+#[derive(Debug, Clone, Default, PartialEq)] pub enum Tool { #[default] Missing, Broken { at: PathBuf, why: String }, Ready { at: PathBuf, version: String } }
+impl Tool { pub fn ready(&self) -> bool { matches!(self, Tool::Ready { .. }) } }
+/// Runs it, because a file with the right name isn't proof that it works.
+pub fn look(k: Kind) -> Tool {
+    let Some(at) = find(k) else { return Tool::Missing }; let mut c = Command::new(&at); c.stdin(Stdio::null()).env("CHECKPOINT_DISABLE", "1"); hide(&mut c); match k { Kind::Azure => c.args(["version", "-o", "json"]), _ => c.args(["version", "-json"]) };
+    match c.output() { Err(e) => Tool::Broken { at, why: e.to_string() }, Ok(o) => match version(k, &o.stdout).filter(|_| o.status.success()) { Some(version) => Tool::Ready { at, version }, None => Tool::Broken { at, why: String::from_utf8_lossy(&o.stderr).lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or("It didn't say which version it is.").chars().take(300).collect() } } }
+}
+fn version(k: Kind, b: &[u8]) -> Option<String> { let v: Value = serde_json::from_slice(b).ok()?; v[if k == Kind::Azure { "azure-cli" } else { "terraform_version" }].as_str().map(String::from) }
+
+#[derive(Debug, Clone, Default, PartialEq)] pub enum Sign { #[default] Unknown, Out, /** The Azure CLI remembers someone, but Microsoft won't take that sign-in any more. */ Stale { who: azure::Who, why: String }, Trouble(String), In(azure::Who) }
+#[derive(Debug, Clone, Default, PartialEq)] pub struct Setup { pub azure: Tool, pub terraform: Tool, pub tofu: Tool, pub winget: bool, pub sign: Sign }
+impl Setup {
+    /// Looks at everything. It takes a few seconds, because the Azure CLI is slow to start.
+    pub fn look() -> Self {
+        std::thread::scope(|s| { let (t, o) = (s.spawn(|| look(Kind::Terraform)), s.spawn(|| look(Kind::Tofu))); let azure = look(Kind::Azure); let sign = if azure.ready() { azure::signed() } else { Sign::Unknown }; Self { azure, sign, terraform: t.join().unwrap_or_default(), tofu: o.join().unwrap_or_default(), winget: find(Kind::Winget).is_some() } })
+    }
+    pub fn plans(&self) -> bool { self.terraform.ready() || self.tofu.ready() }
+    /// How many of the three steps are still to do.
+    pub fn left(&self, no_plans: bool) -> usize { usize::from(!self.azure.ready()) + usize::from(!self.plans() && !no_plans) + usize::from(!matches!(self.sign, Sign::In(_))) }
+}
+/// Has winget install something, in a window of its own, so its questions and its progress can be seen and answered there.
+pub fn install(k: Kind) -> Result<(), String> {
+    let Some(w) = find(Kind::Winget) else { return Err(format!("Windows' installer, winget, isn't on this PC. Get {} from its own page instead.", k.name())) };
+    let mut c = Command::new(w); c.args(["install", "--exact", "--id", k.package(), "--source", "winget"]);
+    #[cfg(windows)] { use std::os::windows::process::CommandExt; c.creation_flags(0x10); }
+    let s = c.status().map_err(|e| format!("The installer wouldn't start: {e}"))?;
+    // What counts is whether it's here and works. Winget also ends with an error when there was nothing to do.
+    match look(k) { Tool::Ready { .. } => Ok(()), Tool::Broken { why, .. } => Err(format!("{} was installed but doesn't work yet: {why}", k.name())), Tool::Missing if s.success() => Err(format!("The installer finished, but {} isn't where RuneCloud can find it. Signing out of Windows and back in may be enough.", k.name())), Tool::Missing => Err(format!("{} wasn't installed. It was cancelled, or this PC doesn't allow it (code {:#X}). If your company manages this PC, ask IT for it, then choose Check again.", k.name(), s.code().unwrap_or(-1))) }
+}
+/// The folder a program is in, to show.
+pub fn folder(p: &Path) -> String { p.parent().map(|p| p.display().to_string()).unwrap_or_default() }
+
+#[cfg(test)] mod tests {
+    use super::*;
+    #[test] fn versions() { assert_eq!(version(Kind::Azure, br#"{"azure-cli":"2.94.1","extensions":{}}"#).as_deref(), Some("2.94.1")); assert_eq!(version(Kind::Terraform, br#"{"terraform_version":"1.17.3","platform":"x"}"#).as_deref(), Some("1.17.3")); assert_eq!(version(Kind::Tofu, b"nope"), None); }
+    #[test] fn what_is_left() { let ok = Tool::Ready { at: "x".into(), version: "1".into() }; let mut s = Setup::default(); assert_eq!((s.left(false), s.left(true)), (3, 2)); s.tofu = ok.clone(); assert_eq!(s.left(false), 2); s.azure = ok; assert_eq!(s.left(false), 1); s.sign = Sign::Stale { who: Default::default(), why: String::new() }; assert_eq!(s.left(false), 1); s.sign = Sign::In(Default::default()); assert_eq!(s.left(false), 0); }
+    #[test] fn only_whole_paths() { assert!(folders().iter().all(|p| p.is_absolute())); }
+}

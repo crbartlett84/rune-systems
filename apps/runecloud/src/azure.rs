@@ -1,27 +1,36 @@
 //! Asks Azure things. Every call here only reads.
-use crate::answer::{Answer, How, Trouble};
+use crate::{answer::{Answer, How, Trouble}, tools::{self, Kind, Sign}};
 use serde_json::{Value, json};
 use std::{collections::HashMap, process::Command, sync::Mutex, thread, time::Duration};
 use ureq::{Agent, tls::{RootCerts, TlsConfig, TlsProvider}};
 
 pub const ARM: &str = "https://management.azure.com"; pub const GRAPH: &str = "https://graph.microsoft.com"; pub const VAULT: &str = "https://vault.azure.net";
 
+pub const NO_CLI: &str = "The Azure CLI isn't on this PC. Setup can install it."; pub const NOBODY: &str = "Nobody is signed in.";
+
 /// Runs the Azure CLI, which holds the sign-in. RuneCloud never sees a password or keeps a token.
 fn az(args: &[&str]) -> Result<Value, String> {
-    let mut c = Command::new(if cfg!(windows) { "az.cmd" } else { "az" }); c.args(args).args(["--only-show-errors", "-o", "json"]).stdin(std::process::Stdio::null());
-    #[cfg(windows)] { use std::os::windows::process::CommandExt; c.creation_flags(0x0800_0000); }
-    let o = c.output().map_err(|e| if e.kind() == std::io::ErrorKind::NotFound { "The Azure CLI isn't on this PC. Install it from Microsoft, then open RuneCloud again.".to_string() } else { format!("The Azure CLI wouldn't start: {e}") })?;
-    if o.status.success() { return serde_json::from_slice(&o.stdout).map_err(|_| "The Azure CLI's answer made no sense.".into()); }
-    let e = String::from_utf8_lossy(&o.stderr); let e = e.trim().trim_start_matches("ERROR:").trim(); Err(if e.contains("az login") && !e.contains("AADSTS") { "Nobody is signed in.".into() } else { e.lines().next().unwrap_or("The Azure CLI failed.").chars().take(400).collect() })
+    let mut c = tools::command(Kind::Azure).ok_or(NO_CLI)?; let o = c.args(args).args(["--only-show-errors", "-o", "json"]).output().map_err(|e| format!("The Azure CLI wouldn't start: {e}"))?;
+    // It runs through a batch file, which can lose the exit code, so an answer is only an answer if it can be read.
+    let v = serde_json::from_slice(&o.stdout); if o.status.success() && let Ok(v) = v { return Ok(v); } if o.status.success() && o.stderr.iter().all(u8::is_ascii_whitespace) { return Err("The Azure CLI's answer made no sense.".into()); }
+    let e = String::from_utf8_lossy(&o.stderr); let e = e.trim().trim_start_matches("ERROR:").trim(); Err(if e.contains("az login") && !e.contains("AADSTS") { NOBODY.into() } else { e.lines().next().unwrap_or("The Azure CLI failed.").chars().take(400).collect() })
 }
 #[derive(Debug, Clone, Default, PartialEq)] pub struct Who { pub name: String, pub tenant: String, pub tenant_name: String }
 /// Who the Azure CLI is signed in as.
-pub fn who() -> Result<Who, String> { let v = az(&["account", "show"])?; let t = |a: &Value| a.as_str().unwrap_or("").to_string(); Ok(Who { name: t(&v["user"]["name"]), tenant: t(&v["tenantId"]), tenant_name: t(&v["tenantDisplayName"]) }) }
+pub fn who() -> Result<Who, String> { reads(&az(&["account", "show"])?) }
+fn reads(v: &Value) -> Result<Who, String> { let t = |a: &Value| a.as_str().unwrap_or("").to_string(); match v["environmentName"].as_str() { None | Some("AzureCloud") => {} Some(c) => return Err(format!("The Azure CLI is set to {c}. RuneCloud only works with the public Azure cloud so far.")) } Ok(Who { name: t(&v["user"]["name"]), tenant: t(&v["tenantId"]), tenant_name: t(&v["tenantDisplayName"]) }) }
+/// The Azure CLI goes on naming someone long after the sign-in ran out, so this asks for a token to be sure.
+pub fn signed() -> Sign {
+    let w = match who() { Ok(w) => w, Err(e) if e == NOBODY => return Sign::Out, Err(e) => return Sign::Trouble(e) };
+    match az(&["account", "get-access-token", "--resource", ARM]) { Ok(v) if v["accessToken"].is_string() => Sign::In(w), Ok(_) => Sign::Trouble("The Azure CLI gave no token.".into()), Err(why) => Sign::Stale { who: w, why } }
+}
+/// Signs the Azure CLI out, for every program that uses it.
+pub fn sign_out() -> Result<(), String> { let mut c = tools::command(Kind::Azure).ok_or(NO_CLI)?; match c.arg("logout").output() { Ok(o) if o.status.success() => Ok(()), Ok(o) => Err(String::from_utf8_lossy(&o.stderr).lines().next().unwrap_or("The Azure CLI couldn't sign out.").into()), Err(e) => Err(e.to_string()) } }
 /// Opens Microsoft's own sign-in. It needs a window of its own, because it can ask questions there.
 pub fn sign_in(tenant: &str) -> Result<(), String> {
-    let mut c = Command::new(if cfg!(windows) { "az.cmd" } else { "az" }); c.arg("login"); if !tenant.is_empty() { if !tenant.chars().all(|c| c.is_ascii_alphanumeric() || "-.".contains(c)) { return Err("That isn't a tenant.".into()); } c.args(["--tenant", tenant]); } c.env("AZURE_CORE_LOGIN_EXPERIENCE_V2", "off");
+    let mut c = Command::new(tools::find(Kind::Azure).ok_or(NO_CLI)?); c.arg("login"); if !tenant.is_empty() { if !tenant.chars().all(|c| c.is_ascii_alphanumeric() || "-.".contains(c)) { return Err("That isn't a tenant.".into()); } c.args(["--tenant", tenant]); } c.env("AZURE_CORE_LOGIN_EXPERIENCE_V2", "off");
     #[cfg(windows)] { use std::os::windows::process::CommandExt; c.creation_flags(0x10); }
-    match c.status() { Ok(s) if s.success() => Ok(()), Ok(_) => Err("The sign-in was closed or didn't work.".into()), Err(e) if e.kind() == std::io::ErrorKind::NotFound => Err("The Azure CLI isn't on this PC. Install it from Microsoft, then open RuneCloud again.".into()), Err(e) => Err(e.to_string()) }
+    match c.status() { Ok(s) if s.success() => Ok(()), Ok(_) => Err("The sign-in was closed or didn't work.".into()), Err(e) => Err(e.to_string()) }
 }
 
 /// Where tokens come from, given what they're for.
@@ -109,3 +118,4 @@ fn refused(code: u16, v: &Value) -> Trouble {
         (429, _) => Trouble::new(How::Failed, "Azure kept saying it was busy. Refresh again in a few minutes."), (300..=399, _) => Trouble::new(How::Failed, "It pointed somewhere else, so RuneCloud didn't follow."), _ => Trouble::new(How::Failed, format!("Azure answered with an error.{tail}")),
     }
 }
+#[cfg(test)] mod tests { use super::*; #[test] fn other_clouds_are_said() { assert_eq!(reads(&json!({"environmentName":"AzureCloud","user":{"name":"a@b.c"},"tenantId":"t"})).unwrap().name, "a@b.c"); assert!(reads(&json!({"environmentName":"AzureUSGovernment"})).unwrap_err().contains("AzureUSGovernment")); } }

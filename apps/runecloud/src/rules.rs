@@ -5,8 +5,8 @@ use std::collections::BTreeMap;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)] #[serde(default, deny_unknown_fields)]
 pub struct Rules {
     pub name: String,
-    /// Ports that may be opened to traffic coming in.
-    pub inbound_ports: Vec<u16>,
+    /// Ports that may be opened to traffic coming in, from anywhere. Without it, only the internet is held to 80 and 443.
+    #[serde(skip_serializing_if = "Option::is_none")] pub inbound_ports: Option<Vec<u16>>,
     /// Regions things may be made in. Empty allows any.
     pub regions: Vec<String>,
     /// Networks must sit inside these. Empty allows any.
@@ -19,10 +19,13 @@ pub struct Rules {
 impl Default for Rules {
     fn default() -> Self {
         let s = |a: &[&str]| a.iter().map(|x| x.to_string()).collect::<Vec<_>>();
-        Self { name: "Built-in rules".into(), inbound_ports: vec![443], regions: vec![], address_space: vec![], names: BTreeMap::new(), precious: s(&["azurerm_storage_account", "azurerm_storage_container", "azurerm_storage_share", "azurerm_key_vault", "azurerm_key_vault_key", "azurerm_key_vault_secret", "azurerm_key_vault_certificate", "azurerm_mssql_server", "azurerm_mssql_database", "azurerm_mssql_managed_instance", "azurerm_mssql_managed_database", "azurerm_postgresql_flexible_server", "azurerm_mysql_flexible_server", "azurerm_cosmosdb_account", "azurerm_managed_disk", "azurerm_linux_virtual_machine", "azurerm_windows_virtual_machine", "azurerm_virtual_machine", "azurerm_recovery_services_vault", "azurerm_log_analytics_workspace", "azurerm_resource_group", "azurerm_subscription", "azurerm_virtual_network", "azurerm_virtual_hub", "azurerm_virtual_wan", "azurerm_vpn_gateway", "azurerm_express_route_circuit", "azurerm_firewall", "azurerm_private_dns_zone", "azurerm_cognitive_account", "azurerm_netapp_volume"]) }
+        Self { name: "Built-in rules".into(), inbound_ports: None, regions: vec![], address_space: vec![], names: BTreeMap::new(), precious: s(&["azurerm_storage_account", "azurerm_storage_container", "azurerm_storage_share", "azurerm_key_vault", "azurerm_key_vault_key", "azurerm_key_vault_secret", "azurerm_key_vault_certificate", "azurerm_mssql_server", "azurerm_mssql_database", "azurerm_mssql_managed_instance", "azurerm_mssql_managed_database", "azurerm_postgresql_flexible_server", "azurerm_mysql_flexible_server", "azurerm_cosmosdb_account", "azurerm_managed_disk", "azurerm_linux_virtual_machine", "azurerm_windows_virtual_machine", "azurerm_virtual_machine", "azurerm_recovery_services_vault", "azurerm_log_analytics_workspace", "azurerm_resource_group", "azurerm_subscription", "azurerm_virtual_network", "azurerm_virtual_hub", "azurerm_virtual_wan", "azurerm_vpn_gateway", "azurerm_express_route_circuit", "azurerm_firewall", "azurerm_private_dns_zone", "azurerm_cognitive_account", "azurerm_netapp_volume"]) }
     }
 }
-impl Rules { pub fn read(p: &std::path::Path) -> Result<Self, String> { let b = std::fs::read(p).map_err(|e| format!("The rules file couldn't be read: {e}"))?; let r: Self = serde_json::from_slice(&b).map_err(|e| format!("The rules file has a mistake in it: {e}"))?; for a in &r.address_space { if Block::read(a).is_none() { return Err(format!("The rules file has a mistake in it: {a} isn't an address range.")); } } Ok(r) } }
+impl Rules {
+    /// Something to start from, with the parts people usually change.
+    pub fn starter() -> String { serde_json::to_string_pretty(&Self { name: "Our rules".into(), inbound_ports: Some(vec![443]), names: [("azurerm_resource_group", "rg-*"), ("azurerm_virtual_network", "vnet-*"), ("azurerm_key_vault", "kv-*")].map(|(k, n)| (k.to_string(), vec![n.to_string()])).into(), ..Self::default() }).unwrap_or_default() }
+    pub fn read(p: &std::path::Path) -> Result<Self, String> { let b = std::fs::read(p).map_err(|e| format!("The rules file couldn't be read: {e}"))?; let r: Self = serde_json::from_slice(&b).map_err(|e| format!("The rules file has a mistake in it: {e}"))?; for a in &r.address_space { if Block::read(a).is_none() { return Err(format!("The rules file has a mistake in it: {a} isn't an address range.")); } } Ok(r) } }
 
 /// `*` stands for anything, the rest has to match. Capitals don't count.
 pub fn fits(pattern: &str, s: &str) -> bool {

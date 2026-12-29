@@ -4,5 +4,6 @@ pub mod azure;
 pub mod inventory;
 pub mod plan;
 pub mod rules;
+pub mod tools;
 #[cfg(any(test, feature = "pretend"))] pub mod pretend;
 #[cfg(windows)] pub mod keep;

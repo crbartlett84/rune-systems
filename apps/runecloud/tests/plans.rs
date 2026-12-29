@@ -21,7 +21,7 @@ fn said(p: &Plan, l: Level, a: &str, part: &str) { assert!(p.flags.iter().any(|f
     let n = p.items.iter().find(|i| i.address.ends_with("group.payroll")).unwrap(); assert!(n.lines.iter().all(|l| l.path.contains("allow-rdp-temp")), "{:?}", n.lines);
     let t = p.record(); for s in ["open-sesame", "abracadabra"] { assert!(!t.contains(s) && !format!("{p:?}").contains(s)); } for s in ["What this change does", "2 destroyed, 1 replaced", "because of collation", "Tags only: 7", "Confirm a backup", "Stop: "] { assert!(t.contains(s), "{s}\n{t}"); }
     // With nothing to go on, the built-in rules still catch the worst of it.
-    let p = plan::open(&at("azure.json"), &Rules::default(), &[]).unwrap(); said(&p, Level::Stop, "security_group.payroll", "3389"); assert!(!p.flags.iter().any(|f| f.text.contains("naming") || f.text.contains("ranges")));
+    let p = plan::open(&at("azure.json"), &Rules::default(), &[]).unwrap(); said(&p, Level::Stop, "security_group.payroll", "3389"); assert!(!p.flags.iter().any(|f| f.text.contains("1433") || f.text.contains("is allowed")), "a private source is nobody else's business"); assert!(!p.flags.iter().any(|f| f.text.contains("naming") || f.text.contains("ranges")));
 }
 #[test] fn things_that_are_not_plans() {
     let d = std::env::temp_dir().join(format!("rc-{}", std::process::id())); std::fs::create_dir_all(&d).unwrap(); let t = |b: &[u8]| { let f = d.join("x"); std::fs::write(&f, b).unwrap(); plan::open(&f, &Rules::default(), &[]) };
@@ -35,3 +35,4 @@ fn said(p: &Plan, l: Level, a: &str, part: &str) { assert!(p.flags.iter().any(|f
 }
 /// A saved plan file goes through Terraform. Set RUNECLOUD_TFPLAN to one, in its own folder, to run it.
 #[test] fn a_saved_file() { let Some(f) = std::env::var_os("RUNECLOUD_TFPLAN") else { return eprintln!("RUNECLOUD_TFPLAN isn't set, so this wasn't checked.") }; let p = plan::open(Path::new(&f), &Rules::default(), &[]).unwrap(); assert_eq!(p.items.len(), 9); }
+#[test] fn the_starter_rules_work() { let f = std::env::temp_dir().join(format!("rc-start-{}.json", std::process::id())); std::fs::write(&f, Rules::starter()).unwrap(); let r = Rules::read(&f).unwrap(); std::fs::remove_file(&f).ok(); assert_eq!(r.inbound_ports, Some(vec![443])); assert!(!r.precious.is_empty()); }

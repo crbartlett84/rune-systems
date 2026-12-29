@@ -1,8 +1,20 @@
 # RuneCloud
 
-What's in Azure, what's there that you can't see, and what a Terraform plan would really do. For Windows. There's
-nothing to install, but it signs in through the [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli-windows),
-so that has to be there. **It only reads.** It has no way to change Azure or to apply a plan.
+What's in Azure, what's there that you can't see, and what a Terraform plan would really do. For Windows. Run
+`RuneCloud.exe`; there's nothing to install for the app itself. **It only reads.** It has no way to change Azure or to
+apply a plan.
+
+## Setup
+
+The first time, RuneCloud opens on **Setup**, which checks three things and can do each for you:
+
+1. **Azure CLI**, which holds your sign-in. Installing it needs an administrator.
+2. **Terraform or OpenTofu**, only for opening saved plan files. If you don't open those, say you don't need it.
+3. **Signed in to Azure.** It asks Microsoft whether the sign-in still works, not only whether there is one.
+
+Installs go through Windows' own installer, winget, in a window where you can see and answer it. If winget is missing or
+your company blocks it, Setup links to each maker's page and looks again when you come back. Who you're signed in as is
+always at the top of the window. Only the public Azure cloud works so far, not the government or China ones.
 
 ## Inventory and blind spots
 
@@ -28,8 +40,7 @@ It can't list a thing that nothing mentions and that Azure doesn't show you.
 
 ## Plan
 
-Open a saved plan, or drop one on the window. `terraform plan -out=plan.tfplan` makes one, and Terraform has to be on the
-PC to open it. The output of `terraform show -json plan.tfplan` works without Terraform.
+Open a saved plan, or drop one on the window. `terraform plan -out=plan.tfplan` makes one, and so does `tofu`. The output of `terraform show -json plan.tfplan` works without Terraform.
 
 You get what's destroyed or replaced first, with the setting that forces it, then everything else. Changes that only touch
 tags are folded away. **Copy the change record** gives you text for a ticket. Values Terraform marks as secret, and
@@ -37,7 +48,9 @@ settings with names like password or key, are hidden everywhere.
 
 ## Your rules
 
-Put a `rules.json` beside the program, or choose one in Settings. Everything in it is optional:
+Without any, RuneCloud flags ports other than 80 and 443 opened to the internet, public endpoints, and data that would be
+lost. To add your own, choose **Start a new one** in Settings, or put a `rules.json` beside the program. Everything in it is
+optional:
 
 ```json
 {
@@ -50,7 +63,7 @@ Put a `rules.json` beside the program, or choose one in Settings. Everything in 
 }
 ```
 
-`precious` lists the kinds that lose something for good when they're destroyed. Leave it out to use the built-in list.
+With `inbound_ports`, only those ports may be opened, whoever they're opened to. `precious` lists the kinds that lose something for good when they're destroyed. Leave it out to use the built-in list.
 
 ## In a pipeline
 

@@ -1,7 +1,8 @@
 //! Reads a Terraform plan and says what it would really do.
+use crate::tools::{self, Kind};
 use crate::rules::{Block, Rules, fits, ports_ok};
 use serde_json::Value;
-use std::{fmt::Write as _, path::Path, process::Command};
+use std::{fmt::Write as _, path::Path};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)] pub enum Act { Destroy, Replace, Forget, Unknown, Change, Create, Import, Move, Read }
 impl Act { pub fn word(self) -> &'static str { match self { Act::Destroy => "Destroyed", Act::Replace => "Replaced", Act::Forget => "Let go", Act::Unknown => "Unknown", Act::Change => "Changed", Act::Create => "Created", Act::Import => "Imported", Act::Move => "Moved", Act::Read => "Looked up" } } }
@@ -21,12 +22,15 @@ pub fn open(p: &Path, rules: &Rules, ranges: &[(String, String)]) -> Result<Plan
     let v: Value = if text.starts_with(b"PK") { shown(p)? } else { serde_json::from_slice(&text).map_err(|_| "That isn't a Terraform plan. Save one with: terraform plan -out=plan.tfplan".to_string())? };
     let mut x = read(&v, rules, ranges)?; x.file = p.file_name().unwrap_or_default().to_string_lossy().into(); Ok(x)
 }
+/// Terraform and OpenTofu each open their own plans, so whichever is here gets a go.
 fn shown(p: &Path) -> Result<Value, String> {
-    let full = std::path::absolute(p).map_err(|e| e.to_string())?; let mut c = Command::new("terraform"); c.args(["show", "-json", "-no-color"]).arg(&full).current_dir(full.parent().unwrap_or(Path::new("."))).stdin(std::process::Stdio::null());
-    #[cfg(windows)] { use std::os::windows::process::CommandExt; c.creation_flags(0x0800_0000); }
-    let o = c.output().map_err(|e| if e.kind() == std::io::ErrorKind::NotFound { "Terraform isn't on this PC, and it's needed to open this kind of file. Or save it as JSON where you made it: terraform show -json plan.tfplan > plan.json".to_string() } else { format!("Terraform wouldn't start: {e}") })?;
-    if !o.status.success() { let e = String::from_utf8_lossy(&o.stderr); return Err(format!("Terraform couldn't open it. Keep the plan in the folder it was made in, after terraform init. It said: {}", e.lines().map(|l| l.trim_matches(['│', '╷', '╵', ' '])).find(|l| !l.is_empty()).unwrap_or("nothing"))); }
-    serde_json::from_slice(&o.stdout).map_err(|_| "Terraform's answer made no sense.".into())
+    let full = std::path::absolute(p).map_err(|e| e.to_string())?; let mut said = vec![];
+    for k in [Kind::Terraform, Kind::Tofu] {
+        let Some(mut c) = tools::command(k) else { continue }; let o = match c.env("CHECKPOINT_DISABLE", "1").args(["show", "-json", "-no-color"]).arg(&full).current_dir(full.parent().unwrap_or(Path::new("."))).output() { Ok(o) => o, Err(e) => { said.push(format!("{} wouldn't start: {e}.", k.name())); continue; } };
+        if o.status.success() { return serde_json::from_slice(&o.stdout).map_err(|_| format!("{}'s answer made no sense.", k.name())); }
+        let e = String::from_utf8_lossy(&o.stderr); said.push(format!("{} said: {}", k.name(), e.lines().map(|l| l.trim_matches(['│', '╷', '╵', ' '])).find(|l| !l.is_empty()).unwrap_or("nothing")));
+    }
+    Err(if said.is_empty() { "It takes Terraform or OpenTofu to open this kind of file, and neither is on this PC. Setup can install one. Or save it as JSON where you made it: terraform show -json plan.tfplan > plan.json".into() } else { format!("It couldn't be opened. Keep the plan in the folder it was made in, after terraform init. {}", said.join(" ")) })
 }
 
 fn s(v: &Value) -> &str { v.as_str().unwrap_or("") }
@@ -158,9 +162,11 @@ fn rule(a: &str, name: &str, x: &Value, u: &Value, rules: &Rules, flag: &mut imp
     let it = if name.is_empty() { "This rule".to_string() } else { format!("The rule \"{name}\"") }; for f in ["direction", "access", "destination_port_range", "destination_port_ranges", "source_address_prefix", "source_address_prefixes"] { if marked(&u[f]) { return flag(Level::Unsure, a, format!("{it} isn't fully known until after the apply ({}).", f.replace('_', " "))); } }
     if *u == true { return flag(Level::Unsure, a, format!("{it} isn't known until after the apply.")); } if !s(&x["direction"]).eq_ignore_ascii_case("inbound") || !s(&x["access"]).eq_ignore_ascii_case("allow") { return; }
     let ports: Vec<&str> = all(&x["destination_port_range"]).into_iter().chain(all(&x["destination_port_ranges"])).map(s).filter(|p| !p.is_empty()).collect(); let from: Vec<&str> = all(&x["source_address_prefix"]).into_iter().chain(all(&x["source_address_prefixes"])).map(s).filter(|p| !p.is_empty()).collect();
-    let bad: Vec<&str> = ports.iter().copied().filter(|p| ports_ok(p, &rules.inbound_ports) != Some(true)).collect(); let world = from.iter().any(|f| ["*", "internet", "any", "0.0.0.0/0", "0.0.0.0"].contains(&f.to_lowercase().as_str())); let ok = rules.inbound_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", ");
+    let bad: Vec<&str> = ports.iter().copied().filter(|p| ports_ok(p, rules.inbound_ports.as_deref().unwrap_or(&[80, 443])) != Some(true)).collect(); let world = from.iter().any(|f| ["*", "internet", "any", "0.0.0.0/0", "0.0.0.0"].contains(&f.to_lowercase().as_str())); let limit = rules.inbound_ports.as_ref().map(|v| if v.is_empty() { " No port is allowed.".to_string() } else { format!(" Only {} is allowed.", v.iter().map(u16::to_string).collect::<Vec<_>>().join(", ")) });
     if ports.is_empty() { return flag(Level::Unsure, a, format!("{it} lets traffic in, but the plan doesn't say on which ports.")); } if bad.is_empty() { if world { flag(Level::Look, a, format!("{it} lets anyone in on port {}.", ports.join(", "))); } return; }
-    let p = if bad.contains(&"*") { "every port".to_string() } else { format!("port {}", bad.join(", ")) }; flag(if world { Level::Stop } else { Level::Look }, a, format!("{it} lets {} in on {p}. Only {ok} is allowed.", if world { "anyone".into() } else if from.is_empty() { "an unnamed group".into() } else { from.join(", ") }));
+    // Without a house rule, what a private network may reach is its own business.
+    if limit.is_none() && !world && !from.is_empty() { return; }
+    let p = if bad.contains(&"*") { "every port".to_string() } else { format!("port {}", bad.join(", ")) }; flag(if world { Level::Stop } else { Level::Look }, a, format!("{it} lets {} in on {p}.{}", if world { "anyone".into() } else if from.is_empty() { "an unnamed group".into() } else { from.join(", ") }, limit.unwrap_or_default()));
 }
 
 impl Plan {
