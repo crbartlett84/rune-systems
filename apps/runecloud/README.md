@@ -165,7 +165,7 @@ You need permission to view work items, and to contribute to the repo and its pu
 
 ![A change waiting for approval: one thing destroyed, one changed and two created, with every setting shown](docs/change-plan.webp)
 
-Carries out a Terraform change, with nothing hidden. Off until you turn on **Let RuneCloud run changes**. Ctrl+R opens it.
+Carries out a Terraform change, a script or a move, with nothing hidden. Off until you turn on **Let RuneCloud run changes**. Ctrl+R opens it.
 
 1. **Plan.** RuneCloud plans what's on a repo's main branch. It never runs a draft. Nothing changes yet.
 2. **Read.** You see everything that would happen, with what's destroyed first, what it costs, what your rules say, and how to undo it.
@@ -229,7 +229,19 @@ Pick some resource groups and where they're going. RuneCloud works out:
 - what elsewhere points at these by an ID that will change
 - the steps that keep Terraform from making everything again
 
-**Ask Azure if it would work** sends the move to Azure's own check, which changes nothing and has the last word. It needs an existing resource group to land in, and permission to move things in both places. RuneCloud never moves anything.
+**Ask Azure if it would work** sends the move to Azure's own check, which changes nothing and has the last word. It needs an existing resource group to land in, and permission to move things in both places.
+
+![Azure has checked a move of two key vaults and says it would work](docs/move.webp)
+
+**Read it over and move it** takes a move Azure agreed to over to Changes, where it goes through the same steps as any other change:
+
+- Right before moving, RuneCloud checks that the same things are still there and asks Azure again. If anything is different, nothing moves.
+- Azure does the moving. Everything keeps running, and nobody can change anything in either resource group until it's done, which can take up to four hours.
+- **Azure can't stop a move once it has begun**, and carries on if you close RuneCloud or turn the PC off. Stop only keeps RuneCloud from starting on the next resource group.
+- Afterwards RuneCloud reads both places and says where each thing ended up. Azure can leave some behind. If it lost sight of the move, **See where everything is** looks again.
+- If Terraform looks after any of it, you say you've paused its pipeline first, and get the steps to put its state right after.
+
+It doesn't take off locks, register services, undo peerings or give access again. It tells you which of those there are to do.
 
 **Backups** lists every virtual machine and storage account, and whether Azure Backup looks after it. It can't see other backup products, or vaults you can't read.
 

@@ -11,6 +11,7 @@ pub mod moves;
 pub mod owners;
 pub mod plan;
 pub mod price;
+pub mod relo;
 pub mod repos;
 pub mod request;
 pub mod rules;

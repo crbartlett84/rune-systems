@@ -88,6 +88,19 @@ impl Az {
         let of: Vec<&str> = v["resourceTypes"].as_array().into_iter().flatten().find(|t| t["resourceType"].as_str().is_some_and(|t| t.eq_ignore_ascii_case(&kind))).and_then(|t| t["apiVersions"].as_array()).into_iter().flatten().filter_map(Value::as_str).collect(); let Some(ver) = of.iter().find(|v| !v.contains("preview")).or(of.first()) else { return Err(Trouble::new(How::Failed, format!("Azure doesn't say how to read a {kind}."))) };
         let more = if kind.eq_ignore_ascii_case("virtualMachines") { "&$expand=instanceView" } else { "" }; get(format!("{id}?api-version={ver}{more}")).map_err(gone)
     }
+    /// Moves things to another group. Asked for once and never again, so nothing is started twice. It can't be cancelled.
+    pub fn shift(&self, group: &str, ids: &[String], into: &str) -> Shift {
+        let token = || self.token(ARM).map(|t| format!("Bearer {t}")); let auth = match token() { Ok(t) => t, Err(t) => return Shift::Refused(t.why) }; let said = |c: u16, v: &Value| { let w = crate::moves::reasons(v); if w.is_empty() { vec![(format!("Azure answered with error {c}."), String::new())] } else { w } };
+        let r = self.a.post(format!("{}{group}/moveResources?api-version=2021-04-01", self.arm)).header("Authorization", auth).send_json(json!({ "resources": ids, "targetResourceGroup": into })); let mut r = match r { Ok(r) => r, Err(e) => return Shift::Unknown(unreached(e).why) }; let code = r.status().as_u16(); let head = |r: &ureq::http::Response<ureq::Body>, k: &str| r.headers().get(k).and_then(|h| h.to_str().ok()).map(String::from); let mut next = head(&r, "location"); let mut wait = head(&r, "retry-after");
+        match code { 200 | 204 => return Shift::Done, 202 => {} c if c >= 500 => return Shift::Unknown(format!("Azure answered with error {c}.")), c => { let v: Value = r.body_mut().with_config().limit(20 << 20).read_json().unwrap_or(Value::Null); return Shift::Refused(if c == 401 || c == 403 { refused(c, &v).why } else { said(c, &v).into_iter().map(|w| if w.1.is_empty() { w.0 } else { w.1 }).collect::<Vec<_>>().join(" ") }); } }
+        let began = std::time::Instant::now(); let mut lost = String::new(); let Some(mut url) = next.take() else { return Shift::Unknown("Azure didn't say how to follow it.".into()) };
+        // Azure gives a move four hours. A bad connection along the way doesn't mean the move is.
+        while began.elapsed() < Duration::from_secs(4 * 3600 + 1200) {
+            if !url.starts_with(&format!("{}/", self.arm)) { return Shift::Unknown("The answer was on another server, so it wasn't followed.".into()); } thread::sleep(if self.vaults.is_some() { self.patience } else { Duration::from_secs(wait.as_deref().and_then(|w| w.trim().parse::<u64>().ok()).unwrap_or(15).clamp(5, 60)) });
+            let auth = match token() { Ok(t) => t, Err(t) => { lost = t.why; if self.vaults.is_some() { break; } continue; } }; let mut r = match self.a.get(&url).header("Authorization", auth).call() { Ok(r) => r, Err(e) => { lost = unreached(e).why; if self.vaults.is_some() { break; } continue; } }; let c = r.status().as_u16();
+            match c { 200 | 204 => return Shift::Done, 202 => { if let Some(n) = head(&r, "location") { url = n; } wait = head(&r, "retry-after"); } 401 | 403 | 408 | 429 | 500.. => { lost = format!("Azure answered with error {c}."); if self.vaults.is_some() { break; } } c => { let v: Value = r.body_mut().with_config().limit(20 << 20).read_json().unwrap_or(Value::Null); return Shift::Failed(said(c, &v)); } }
+        } Shift::Unknown(if lost.is_empty() { "It was still going after four hours.".into() } else { lost })
+    }
     /// Asks whether things could move to another group. Nothing if they could, or every reason they can't. Nothing is moved.
     pub fn would_move(&self, group: &str, ids: &[String], into: &str, stop: &std::sync::atomic::AtomicBool) -> Result<Option<Vec<(String, String)>>, Trouble> {
         let mut url = format!("{}{group}/validateMoveResources?api-version=2021-04-01", self.arm); let mut asked = false; let odd = || Trouble::new(How::Failed, "The answer made no sense, so Azure's word isn't known."); let began = std::time::Instant::now();
@@ -155,6 +168,8 @@ impl Az {
 }
 impl Default for Az { fn default() -> Self { Self::new() } }
 
+/// How a move went.
+#[derive(Debug, Clone, PartialEq)] pub enum Shift { Done, /** It never began. */ Refused(String), /** It began, and Azure gave up on it. Some of it may have moved. */ Failed(Vec<(String, String)>), /** RuneCloud lost sight of it. */ Unknown(String) }
 fn gone(t: Trouble) -> Trouble { if t.why.contains("NotFound") || t.why.contains("not found") || t.why.contains("not be found") || t.why.contains("404") { Trouble::new(t.how, "It isn't there any more.") } else { t } }
 pub fn unreached(e: ureq::Error) -> Trouble {
     use std::io::ErrorKind::*;
