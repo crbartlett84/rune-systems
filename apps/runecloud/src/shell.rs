@@ -15,6 +15,8 @@ fn wide(s: &str) -> Vec<u16> { s.encode_utf16().chain([0]).collect() }
 fn put<const N: usize>(at: &mut [u16; N], s: &str) { let mut v: Vec<u16> = vec![]; for c in s.chars() { if v.len() + c.len_utf16() >= N { break; } v.extend(c.encode_utf16(&mut [0; 2]).iter()); } at.fill(0); at[..v.len()].copy_from_slice(&v); }
 
 /// True for the first copy. A later one brings the first to the front and should stop.
+/// Windows also looks for DLLs in the folder a program was started from, which may be wherever a plan file came from. The terminal's engine asks for one that usually isn't there, so a stranger's could be picked up.
+pub fn only_trusted_dlls() { unsafe { windows_sys::Win32::System::LibraryLoader::SetDefaultDllDirectories(windows_sys::Win32::System::LibraryLoader::LOAD_LIBRARY_SEARCH_DEFAULT_DIRS); } }
 pub fn only_one(show: bool) -> bool {
     unsafe {
         // Kept for as long as the app runs. Each settings folder is an app of its own.

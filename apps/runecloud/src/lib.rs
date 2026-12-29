@@ -12,6 +12,7 @@ pub mod price;
 pub mod repos;
 pub mod rules;
 pub mod tasks;
+pub mod term;
 pub mod tools;
 pub mod watch;
 #[cfg(any(test, feature = "pretend"))] pub mod pretend;

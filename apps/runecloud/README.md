@@ -150,6 +150,22 @@ Pick some resource groups and where they're going. RuneCloud works out:
 
 What can move comes from [Azure resource types for move operations](https://learn.microsoft.com/azure/azure-resource-manager/management/move-support-resources) by Microsoft, used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and turned into a list.
 
+## Terminal
+
+Off until you turn it on in Settings. Ctrl+` opens and hides it, and what's running carries on while it's hidden. It opens PowerShell 7 if it's here, Windows PowerShell or Command Prompt.
+
+What you run there can change Azure, with whatever access you have. It's an ordinary shell. RuneCloud adds:
+
+- **Where you are**, always on show: the subscription the Azure CLI is set to, and the one Azure PowerShell is on once you've used it. A name with "prod" or "live" in it turns the terminal red. **Switch** points the Azure CLI at another one, for everything on this PC that uses it.
+- **Commands on the prompt.** Right-click something in the inventory for ones that only look, or put a script that Tasks drafted there. RuneCloud clears the line, puts the text there, and stops. It never presses Enter. Control characters are taken out first, so text can't run itself, and Command Prompt is refused anything longer than one line because it would run each line as it arrived.
+- **A note in the audit log** of what was put there, and which subscription it was for. What you type is never noted.
+
+A model can't type in it. Ctrl+C copies what's marked, or stops what's running. The right button copies or pastes, like Windows' own console. Programs in the terminal can't read the clipboard.
+
+Setup can also get PowerShell 7 and Microsoft's Azure modules. Azure PowerShell keeps its own sign-in, apart from the Azure CLI's.
+
+The terminal itself is [alacritty_terminal](https://github.com/alacritty/alacritty), under the Apache License 2.0.
+
 ## Ask
 
 Bring your own model and ask it about the open plan, costs, drift, blind spots, inventory or Microsoft's notices. It's off until you choose one.
