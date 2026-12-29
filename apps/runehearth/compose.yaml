@@ -1,0 +1,16 @@
+services:
+  runehearth:
+    image: runehearth
+    build:                   # builds it here the first time, about five minutes
+      context: ../..
+      dockerfile: apps/runehearth/Dockerfile
+    container_name: runehearth
+    restart: unless-stopped
+    ports:
+      - "8430:8430"
+    environment:
+      TZ: Etc/UTC            # yours, such as America/Toronto. It decides when "today" starts
+      PUID: 1000             # who the files belong to; run "id" to see yours
+      PGID: 1000
+    volumes:
+      - ./data:/data

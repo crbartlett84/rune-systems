@@ -18,7 +18,7 @@ yellow and red are only for new, changed and gone, or for a real problem.
 
 **The stave.** Runes are straight cuts branching off one upright. When one thing owns
 others (a process and its ports), draw it that way: `twig()` beside each row. It is also
-the app's own mark, `mark()`: a rune that fits the app by letter or by meaning (Fehu for RuneFlow, Raidho for RuneTrail, Algiz, protection, for RuneVault, Perthro for RunePulse, Mannaz for RuneMill), upright in white, first cut in Ember, second in Volt. Glow goes on one thing at a time.
+the app's own mark, `mark()`: a rune that fits the app by letter or by meaning (Fehu for RuneFlow, Raidho for RuneTrail, Algiz, protection, for RuneVault, Perthro for RunePulse, Mannaz for RuneMill, Berkano for RuneHearth), upright in white, first cut in Ember, second in Volt. Glow goes on one thing at a time.
 
 **Type.** Segoe UI Variable for words, Cascadia Mono for addresses, ports and paths. Both
 come with Windows 11, so apps stay small. No capitals for labels.

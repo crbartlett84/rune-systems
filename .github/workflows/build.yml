@@ -36,6 +36,24 @@ jobs:
         run: docker run -d --name m -p 8420:8420 -e PUID=1000 -e PGID=1000 runemill && sleep 5 && curl -fsS localhost:8420/api/health && docker exec m ffmpeg -hide_banner -encoders | grep -E "h264_(nvenc|qsv|vaapi)"
       - uses: actions/upload-artifact@v4
         with: { name: RuneMill-linux-x64, path: runemill-linux-x64 }
+  runehearth:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust
+        run: rustup toolchain install 1.101.0 --profile minimal && rustup default 1.101.0
+      - uses: Swatinem/rust-cache@v2
+      - name: Test the rules
+        run: cargo test --locked -p runehearth --lib
+      - name: Build the image
+        run: docker build -f apps/runehearth/Dockerfile -t runehearth . && docker create --name x runehearth && docker cp x:/usr/local/bin/runehearth runehearth-linux-x64 && docker rm x
+      - name: People, boards, chat, notifications and pulling the plug
+        run: python3 -m venv /tmp/v && /tmp/v/bin/pip install -q cryptography && /tmp/v/bin/python apps/runehearth/tests/home.py ./runehearth-linux-x64
+      - name: The image answers
+        run: docker run -d --name h -p 8430:8430 -e PUID=1000 -e PGID=1000 runehearth && sleep 4 && curl -fsS localhost:8430/api/v1/start
+      - uses: actions/upload-artifact@v4
+        with: { name: RuneHearth-linux-x64, path: runehearth-linux-x64 }
   windows:
     runs-on: windows-latest
     timeout-minutes: 60
