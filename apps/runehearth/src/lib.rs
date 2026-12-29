@@ -1,3 +1,4 @@
+pub mod calendars;
 pub mod chat;
 pub mod home;
 pub mod push;

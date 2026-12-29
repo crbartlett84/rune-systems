@@ -12,7 +12,8 @@ what's due today, and a family chat. You keep it on your own server and everyone
 - **Notifications** on phones and computers: messages, things people give you, and a reminder when yours are due.
 - **People**: whoever runs the home, grown-ups, and children, who can finish things and chat but not change boards.
   A board can be for everyone, grown-ups only, or certain people.
-- **Your calendar**: an address for Apple, Google or Outlook that keeps itself up to date.
+- **Calendars, both ways**: bring in Google, Outlook, iCloud, school or sports calendars by their address and see them
+  beside what's due, and get an address that puts what's due at home into your own calendar.
 - **An API** for everything, which the page itself uses. See [API.md](API.md).
 
 ## Start it

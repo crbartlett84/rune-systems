@@ -1,4 +1,4 @@
-use runehearth::{home, push, store, web};
+use runehearth::{calendars, home, push, store, web};
 use std::{net::SocketAddr, path::{Path, PathBuf}, sync::{Arc, Mutex}, time::Duration};
 fn env(k: &str) -> Option<String> { std::env::var(k).ok().map(|v| v.trim().to_string()).filter(|v| !v.is_empty()) }
 fn port() -> u16 { env("PORT").and_then(|p| p.parse().ok()).unwrap_or(8430) }
@@ -8,7 +8,7 @@ fn port() -> u16 { env("PORT").and_then(|p| p.parse().ok()).unwrap_or(8430) }
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect(); let home = PathBuf::from(env("RUNEHEARTH_HOME").unwrap_or_else(|| "/data".into()));
     if a.first().is_some_and(|x| x == "health") { use std::io::{Read, Write}; let t = Duration::from_secs(3); let ok = std::net::TcpStream::connect_timeout(&SocketAddr::from(([127, 0, 0, 1], port())), t).and_then(|mut s| { s.set_read_timeout(Some(t))?; s.write_all(b"GET /api/v1/health HTTP/1.0\r\n\r\n")?; let mut b = String::new(); s.read_to_string(&mut b)?; Ok(b.contains("200 OK")) }).unwrap_or(false); std::process::exit(!ok as i32) }
-    if let Err(e) = std::fs::create_dir_all(&home) { eprintln!("Can't make {}: {e}", home.display()); } step_down(&home);
+    if let Err(e) = std::fs::create_dir_all(&home) { eprintln!("Can't make {}: {e}", home.display()); } step_down(&home); #[cfg(unix)] unsafe { libc::umask(0o077); }
     let db = store::open(&home.join("runehearth.db")).unwrap_or_else(|e| { eprintln!("Can't open {}: {e}. Check the folder's permissions, or put back a copy from the copies folder.", home.join("runehearth.db").display()); std::process::exit(1) });
     // Locked out: runehearth password NAME NEW-PASSWORD
     if a.first().is_some_and(|x| x == "password") { let [_, name, pass] = &a[..] else { eprintln!("runehearth password NAME NEW-PASSWORD"); std::process::exit(2) }; let r = store::password_ok(pass, store::Role::Adult).and_then(|_| store::hash(pass)).and_then(|h| db.execute("UPDATE people SET hash=?, active=1 WHERE name=?", [&h, name]).map_err(store::oops)); match r { Ok(0) => { eprintln!("There's nobody called {name}."); std::process::exit(1) } Ok(_) => { db.execute("DELETE FROM sessions WHERE person=(SELECT id FROM people WHERE name=?)", [name]).ok(); println!("Done. Sign in with the new password."); return } Err(e) => { eprintln!("{e}"); std::process::exit(1) } } }
@@ -17,7 +17,7 @@ fn main() {
     let keys = Arc::new(push::Keys::open(&home).unwrap_or_else(|e| { eprintln!("{e}"); std::process::exit(1) })); let post = push::start(db.clone(), keys.clone());
     let (d, p) = (db.clone(), post.clone()); std::thread::spawn(move || loop { let r = push::remind(&d.lock().unwrap_or_else(|e| e.into_inner()), &jiff::Zoned::now()); match r { Ok(v) => for n in v { p.send(n).ok(); }, Err(e) => eprintln!("Reminders: {e}") } std::thread::sleep(Duration::from_secs(60)); });
     let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap(); let at = SocketAddr::from(([0, 0, 0, 0], port()));
-    rt.block_on(async { let l = tokio::net::TcpListener::bind(at).await.unwrap_or_else(|e| { eprintln!("Port {} can't be used: {e}", at.port()); std::process::exit(1) }); println!("RuneHearth {} is on port {}.", env!("CARGO_PKG_VERSION"), at.port()); let (tx, bye) = tokio::sync::watch::channel(false); let app = web::app(web::App { db: db.clone(), news: tokio::sync::broadcast::channel(256).0, post, keys, gate: Default::default(), bye });
+    rt.block_on(async { let l = tokio::net::TcpListener::bind(at).await.unwrap_or_else(|e| { eprintln!("Port {} can't be used: {e}", at.port()); std::process::exit(1) }); println!("RuneHearth {} is on port {}.", env!("CARGO_PKG_VERSION"), at.port()); let (tx, bye) = tokio::sync::watch::channel(false); let news = tokio::sync::broadcast::channel(256).0; let n = news.clone(); calendars::keep_fresh(db.clone(), move || { n.send(web::News::Board(0, 0)).ok(); }); let app = web::app(web::App { db: db.clone(), news, post, keys, gate: Default::default(), bye });
         let end = async move { #[cfg(unix)] { let mut t = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()).unwrap(); tokio::select! { _ = t.recv() => {}, _ = tokio::signal::ctrl_c() => {} } } #[cfg(not(unix))] { tokio::signal::ctrl_c().await.ok(); } tx.send(true).ok(); }; tokio::select! { r = axum::serve(l, app).with_graceful_shutdown(end) => { if let Err(e) = r { eprintln!("{e}"); } } } });
     db.lock().unwrap_or_else(|e| e.into_inner()).execute_batch("PRAGMA wal_checkpoint(TRUNCATE)").ok();
 }

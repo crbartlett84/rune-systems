@@ -12,6 +12,7 @@ getrandom = "0.4"
 jiff = { version = "0.2", features = ["tzdb-bundle-always"] }
 base64ct = { version = "1", features = ["alloc"] }
 ring = "0.17"
+rrule = "0.14"
 rusqlite = { version = "0.37", features = ["bundled", "backup"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

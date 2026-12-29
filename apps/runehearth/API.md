@@ -21,6 +21,8 @@ curl -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
 | `POST` | `/sign-in`, `/sign-out` | |
 | `GET` | `/me` | You, everyone else, the boards you can see with counts, unread messages, and today's date at home |
 | `GET` | `/home` | What's due from every board, up to five weeks ahead, and what got done this week |
+| `GET` | `/agenda?from=&to=` | Things due and calendar events between two days |
+| `GET` `POST` | `/calendars` | Calendars from elsewhere: `name`, `url`, `color`, `share` (`everyone`, `adults` or `me`). `PATCH` `/calendars/{id}` changes one, `/calendars/{id}/remove` ends it |
 | `GET` | `/search?q=` | Things on any board you can see |
 | `POST` | `/boards` | `starter` (see `/me`) and `name`, or a whole board of your own |
 | `GET` `PATCH` | `/boards/{id}` | The board and everything on it. Change `name`, `about`, `color`, `share`, `columns`, `groups`, `rules`, `pos`, `archived` |
