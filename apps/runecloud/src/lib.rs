@@ -10,5 +10,7 @@ pub mod price;
 pub mod repos;
 pub mod rules;
 pub mod tools;
+pub mod watch;
 #[cfg(any(test, feature = "pretend"))] pub mod pretend;
 #[cfg(windows)] pub mod keep;
+#[cfg(windows)] pub mod shell;

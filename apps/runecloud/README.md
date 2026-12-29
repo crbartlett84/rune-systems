@@ -38,6 +38,23 @@ changes. If a role waiting in PIM would fix it, RuneCloud says which.
 
 It can't list a thing that nothing mentions and that Azure doesn't show you.
 
+## Watch
+
+Turn it on and RuneCloud reads Azure every hour, every 4 hours or once a day, and tells you what's new:
+
+- **Things about to end**, 30, 14 and 3 days before, and when they do
+- **Changes by hand** to something Terraform looks after, and things deleted that Terraform still has
+- **Open to the internet:** a port other than 80 or 443 open to anyone, a database, vault or cache that takes public connections, storage that allows public files
+- **New blind spots**, unless you've said you know about them
+- **Costs:** a budget at 90% or over, a month heading at least 25% above the last, or a day at least 60% above the week before
+- **Microsoft's notices**, checked every half hour
+
+The first look is the starting point, not news. After that, each thing is mentioned once. You can turn off notifications for any of these, and they're still listed.
+
+Closing the window leaves it by the clock while Watch is on. It can start with Windows, out of sight. It only watches while this PC is on and the Azure sign-in still works. If it can't check, it says so. It's no replacement for Azure Monitor alerts on things that can't wait.
+
+Microsoft's notices show up whether Watch is on or not. Outages, maintenance, retirements and security notices for your own subscriptions come from Azure Service Health, and big outages for everyone from [Azure's status page](https://azure.status.microsoft/en-us/status).
+
 ## Costs
 
 After the inventory, RuneCloud asks what each subscription has cost this month and last. It shows the month so far, where
@@ -95,7 +112,7 @@ settings with names like password or key, are hidden everywhere.
 
 ## Ask
 
-Bring your own model and ask it about the open plan, costs, drift, blind spots or inventory. It's off until you choose one.
+Bring your own model and ask it about the open plan, costs, drift, blind spots, inventory or Microsoft's notices. It's off until you choose one.
 
 | Model | How it connects |
 |---|---|
@@ -143,7 +160,7 @@ that couldn't be checked. `plan.json` can hold secrets, so don't keep it as an a
 
 ## What it leaves on the PC
 
-The last inventory, costs and repos read, your settings, the blind spots you know about, and an AI key if you gave one, in `%APPDATA%\Rune Systems\RuneCloud`, locked to your
-Windows account. Sign-ins stay with the Azure CLI and the GitHub CLI. It asks key vaults for names and dates, never values.
+The last inventory, costs and repos read, your settings, the blind spots you know about, an AI key if you gave one, and what Watch has mentioned, in `%APPDATA%\Rune Systems\RuneCloud`, locked to your
+Windows account. Sign-ins stay with the Azure CLI and the GitHub CLI. It asks key vaults for names and dates, never values. Turning Watch on adds a Start menu shortcut, because Windows only shows notifications from programs that have one.
 
 Free and open source under the GPL v3.

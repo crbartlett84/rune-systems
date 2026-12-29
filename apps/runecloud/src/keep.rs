@@ -2,9 +2,9 @@
 use crate::{inventory::{Inventory, Knowns}, rules::Rules};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::{path::{Path, PathBuf}, ptr::{null, null_mut}};
-use windows_sys::Win32::{Foundation::LocalFree, Security::Cryptography::*};
+use windows_sys::Win32::{Foundation::LocalFree, Security::Cryptography::*, System::Registry::*};
 
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)] #[serde(default)] pub struct Keep { pub tenant: String, pub rules: Option<PathBuf>, pub known: Knowns, /** Doesn't open saved plan files, so Terraform isn't missed. */ pub no_plans: bool, pub repos: Vec<crate::repos::Repo>, pub stores: Vec<crate::drift::Store>, /** The model to ask, if it's been turned on. A key here is locked with the rest. */ pub ai: crate::ask::Ai }
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)] #[serde(default)] pub struct Keep { pub tenant: String, pub rules: Option<PathBuf>, pub known: Knowns, /** Doesn't open saved plan files, so Terraform isn't missed. */ pub no_plans: bool, pub repos: Vec<crate::repos::Repo>, pub stores: Vec<crate::drift::Store>, /** The model to ask, if it's been turned on. A key here is locked with the rest. */ pub ai: crate::ask::Ai, pub watch: crate::watch::Wish }
 fn place() -> Option<PathBuf> { Some(match std::env::var_os("RUNECLOUD_SETTINGS") { Some(p) => p.into(), None => PathBuf::from(std::env::var_os("APPDATA")?).join("Rune Systems").join("RuneCloud") }) }
 fn blob(b: &[u8]) -> CRYPT_INTEGER_BLOB { CRYPT_INTEGER_BLOB { cbData: b.len() as u32, pbData: b.as_ptr() as _ } }
 fn take(ok: i32, o: CRYPT_INTEGER_BLOB) -> Option<Vec<u8>> { if ok == 0 || o.pbData.is_null() { return None; } unsafe { let v = std::slice::from_raw_parts(o.pbData, o.cbData as usize).to_vec(); LocalFree(o.pbData as _); Some(v) } }
@@ -20,4 +20,34 @@ impl Keep {
 }
 pub fn beside() -> Option<PathBuf> { std::env::current_exe().ok()?.parent().map(|p: &Path| p.join("rules.json")).filter(|p| p.is_file()) }
 pub fn inventory() -> Result<Option<Inventory>, String> { load("inventory.dat") } pub fn keep_inventory(v: &Inventory) -> Result<(), String> { save("inventory.dat", v) }
+/// What Watch has noticed and already said.
+pub fn log() -> Result<crate::watch::Log, String> { Ok(load("watch.dat")?.unwrap_or_default()) } pub fn keep_log(l: &crate::watch::Log) -> Result<(), String> { save("watch.dat", l) }
 pub fn forget() -> Result<(), String> { let Some(p) = place() else { return Ok(()) }; match std::fs::remove_file(p.join("inventory.dat")) { Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(format!("It couldn't be deleted: {e}")), _ => Ok(()) } }
+fn wide(s: &str) -> Vec<u16> { s.encode_utf16().chain([0]).collect() }
+const RUN: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+fn line() -> Option<String> { Some(format!("\"{}\" --quiet", std::env::current_exe().ok()?.display())) }
+fn text(key: &str, name: &str) -> Option<String> { let mut b = [0u16; 1024]; let mut n = 2048u32; let r = unsafe { RegGetValueW(HKEY_CURRENT_USER, wide(key).as_ptr(), wide(name).as_ptr(), RRF_RT_REG_SZ, null_mut(), b.as_mut_ptr() as _, &mut n) }; (r == 0).then(|| String::from_utf16_lossy(&b[..(n as usize / 2).saturating_sub(1)])) }
+/// Whether this copy starts when Windows does.
+pub fn starts_with_windows() -> bool { line().is_some() && text(RUN, "RuneCloud") == line() }
+pub fn start_with_windows(on: bool) -> bool {
+    unsafe { if on { let Some(l) = line() else { return false }; let l = wide(&l); RegSetKeyValueW(HKEY_CURRENT_USER, wide(RUN).as_ptr(), wide("RuneCloud").as_ptr(), REG_SZ, l.as_ptr() as _, l.len() as u32 * 2) == 0 } else { matches!(RegDeleteKeyValueW(HKEY_CURRENT_USER, wide(RUN).as_ptr(), wide("RuneCloud").as_ptr()), 0 | 2) } }
+}
+/// The name Windows knows the app by, for notifications.
+pub const APP: &str = "RuneSystems.RuneCloud";
+/// Puts the app in this person's Start menu. Windows only shows notifications from programs that are there.
+pub fn in_start_menu() -> Result<(), String> {
+    use windows::{Win32::{Storage::EnhancedStorage::PKEY_AppUserModel_ID, System::Com::{CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize, IPersistFile, STGM_READ, StructuredStorage::PROPVARIANT}, UI::Shell::{IShellLinkW, PropertiesSystem::IPropertyStore, SLGP_RAWPATH, ShellLink}}, core::{HSTRING, Interface}};
+    let me = std::env::current_exe().map_err(|e| e.to_string())?; let at = PathBuf::from(std::env::var_os("APPDATA").ok_or("no place for it")?).join("Microsoft\\Windows\\Start Menu\\Programs\\RuneCloud.lnk"); let to = HSTRING::from(at.as_os_str());
+    unsafe {
+        let up = CoInitializeEx(None, COINIT_APARTMENTTHREADED); let done = (|| -> windows::core::Result<()> {
+            let l: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?; let f: IPersistFile = l.cast()?;
+            // One that already leads here is left alone, wherever its settings came from.
+            if at.exists() && f.Load(&to, STGM_READ).is_ok() { let mut b = [0u16; 1024]; let same = l.GetPath(&mut b, std::ptr::null_mut(), SLGP_RAWPATH.0 as u32).is_ok() && me.as_os_str().eq_ignore_ascii_case(String::from_utf16_lossy(&b[..b.iter().position(|c| *c == 0).unwrap_or(0)]).as_str()); let id = l.cast::<IPropertyStore>()?.GetValue(&PKEY_AppUserModel_ID).map(|v| v.to_string()).unwrap_or_default(); if same && id == APP { return Ok(()); } }
+            let l: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?; l.SetPath(&HSTRING::from(me.as_os_str()))?; l.SetDescription(&HSTRING::from("What's in Azure, what changed, and what a Terraform plan would do"))?;
+            let s: IPropertyStore = l.cast()?; s.SetValue(&PKEY_AppUserModel_ID, &PROPVARIANT::from(APP))?; s.Commit()?; l.cast::<IPersistFile>()?.Save(&to, true)
+        })(); if up.is_ok() { CoUninitialize(); } done.map_err(|e| e.message())
+    }
+}
+/// A file for the copy that's already open.
+pub fn pass_on(p: &Path) { if let Some(d) = place() { std::fs::create_dir_all(&d).ok(); std::fs::write(d.join("open-next.txt"), p.display().to_string()).ok(); } }
+pub fn passed_on() -> Option<PathBuf> { let f = place()?.join("open-next.txt"); let s = std::fs::read_to_string(&f).ok()?; std::fs::remove_file(f).ok(); Some(PathBuf::from(s.trim())).filter(|p| p.is_file()) }

@@ -113,6 +113,11 @@ impl Az {
         if !good || !uri.starts_with("https://") { return Answer::no(Trouble::new(How::Failed, format!("Its address, {uri}, isn't one RuneCloud will send a sign-in to."))); }
         let base = match &self.vaults { Some(b) => format!("{b}/{}", host.split('.').next().unwrap()), None => format!("https://{host}") }; self.list(VAULT, &base, &format!("/{kind}?api-version=7.4&maxresults=25"), None)
     }
+    /// What Azure's public status page says to everyone. No sign-in goes with it.
+    pub fn status(&self) -> Answer<crate::watch::Notice> {
+        let url = if self.vaults.is_some() { format!("{}/status/feed/", self.arm) } else { "https://azure.status.microsoft/en-us/status/feed/".into() };
+        match self.a.get(&url).call() { Err(e) => Answer::no(unreached(e)), Ok(r) if r.status().as_u16() != 200 => Answer::no(Trouble::new(How::Failed, format!("It answered with error {}.", r.status().as_u16()))), Ok(mut r) => match r.body_mut().with_config().limit(8 << 20).read_to_string().ok().and_then(|s| crate::watch::feed(&s)) { Some(v) => Answer::got(v), None => Answer::no(Trouble::new(How::Failed, "The answer was cut off or made no sense.")) } }
+    }
     /// Azure Resource Graph: one question across everything this person can read. It leaves out what they can't,
     /// without a word, which is why the inventory looks for gaps in other ways too.
     pub fn search(&self, query: &str) -> Answer<Value> {
