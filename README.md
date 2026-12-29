@@ -9,7 +9,7 @@ Small, fast Windows tools with one look. Free and open source (GPL v3).
 | `apps/runevault` | **RuneVault**: certificates, keys and keystores, soonest to expire first |
 | `apps/runepulse` | **RunePulse**: what your PC is doing, what it was doing, and who's behind it |
 | `apps/runemill` | **RuneMill**: watches folders and converts videos the way you choose, in Docker with a web page ([readme](apps/runemill/README.md)) |
-| `apps/runehearth` | **RuneHearth**: boards, chores and chat for a home, in Docker with a web page and an API ([readme](apps/runehearth/README.md)) |
+| `apps/runehearth` | **RuneHearth**: boards, chores, meals, chat and a kitchen screen for a home, in Docker with a web page and an API ([readme](apps/runehearth/README.md)) |
 | `crates/rune-ui` | The shared look. Read [DESIGN.md](DESIGN.md) before changing it |
 | `crates/rune-win` | Shared Windows facts: processes, services, signatures, icons, elevation |
 

@@ -1,8 +1,15 @@
 pub mod calendars;
 pub mod chat;
+pub mod files;
+pub mod frame;
+pub mod headsups;
 pub mod home;
+pub mod house;
+pub mod meals;
 pub mod push;
+pub mod sky;
 pub mod starter;
 pub mod store;
+pub mod timers;
 pub mod turn;
 pub mod web;

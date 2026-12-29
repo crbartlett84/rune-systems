@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Runs the real program and tries to break it. Needs: pip install cryptography. Use: python3 tests/home.py path/to/runehearth"""
-import base64, datetime as D, http.server, json, os, shutil, sqlite3, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request
+import atexit, base64, datetime as D, http.server, json, os, shutil, sqlite3, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request
 EXE = os.path.abspath(sys.argv[1]); H = tempfile.mkdtemp(prefix='runehearth-'); PORT = 18430; U = f'http://127.0.0.1:{PORT}/'; good = 0; srv = None
 def ok(what, x, more=''):
     global good
@@ -14,6 +14,7 @@ def start(**e):
     ok('it starts', False)
 def stop():
     if srv and srv.poll() is None: srv.terminate(); srv.wait(10)
+atexit.register(stop)
 def q(path, body=None, t=None, m=None, head=None, raw=False):
     r = urllib.request.Request(U + 'api/v1/' + path, None if body is None else json.dumps(body).encode(), {'content-type': 'application/json', 'x-rune': '1', **({'authorization': 'Bearer ' + t} if t else {}), **(head or {})}, method=m)
     try:
