@@ -1,0 +1,29 @@
+//! Palo Alto's Cloud NGFW: a firewall Azure runs, so its rules can be read the way everything else here is, unless they're kept in Panorama or Strata.
+//! Rules someone changed don't count until they're deployed. While some are waiting, nobody can tell from here which ones are in force.
+use super::*;
+
+pub const FIREWALL: &str = "paloaltonetworks.cloudngfw/firewalls"; pub const STACK: &str = "paloaltonetworks.cloudngfw/localrulestacks";
+/// Reads one. Where its private and public subnets are is given with their IDs, for the caller to place.
+pub(super) fn read(v: &Inventory, x: &Thing) -> (Fire, Option<String>, Option<String>) {
+    let p = &x.props; let n = &p["networkProfile"]; let c = if n["vwanConfiguration"]["vHub"].is_object() { &n["vwanConfiguration"] } else { &n["vnetConfiguration"] }; let yes = |v: &Value| *v == true || v.as_str().is_some_and(|s| s.eq_ignore_ascii_case("true")); let strs = |v: &Value| arr(v).map(t).filter(|s| !s.is_empty()).collect::<Vec<String>>();
+    let mut f = Fire { name: x.name.clone(), cloud: true, ip: c["ipOfTrustSubnetForUdr"]["address"].as_str().and_then(Cidr::parse).map(|c| c.at), publics: arr(&n["publicIps"]).map(|i| public(v, i)).filter(|s| !s.is_empty()).collect(), nat: list(&n["privateSourceNatRulesDestination"]), ..Default::default() };
+    f.keep = Some(["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"].iter().filter_map(|r| Cidr::parse(r)).chain(list(&n["trustedRanges"])).collect());
+    let nats: Vec<Rule> = arr(&p["frontEndSettings"]).map(|s| { let end = |k: &str| { let e = &s[k]; (public(v, &e["address"]), t(&e["port"])) }; let (a, b) = (end("frontendConfiguration"), end("backendConfiguration")); Rule { name: t(&s["name"]), set: x.name.clone(), kind: 0, allow: true, protos: vec![t(&s["protocol"])], from: vec!["*".into()], to: vec![a.0], ports: vec![a.1], into: b, ..Default::default() } }).collect();
+    let id = low(&p["associatedRulestack"]["resourceId"]); let stack = id.as_ref().and_then(|i| v.things.iter().find(|s| s.id == *i)); f.policy = stack.map_or(id.as_deref().map(tail).unwrap_or("").into(), |s| s.name.clone());
+    let sent = |w: &str| Some(format!("{}'s rules are kept in {w}, which RuneCloud doesn't read.", x.name)); let missing = |f: &str| Some(format!("You can't see all of the rules {f} goes by. Check Blind spots."));
+    if yes(&p["isPanoramaManaged"]) || p["panoramaConfig"]["configString"].is_string() { f.why = sent("Panorama"); } else if yes(&p["isStrataCloudManaged"]) || p["strataCloudManagerConfig"]["cloudManagerName"].is_string() { f.why = sent("Strata Cloud Manager"); } else if let Some(s) = stack {
+        let lists: HashMap<String, Vec<String>> = arr(&s.props["runecloudPrefixes"]).map(|l| (t(&l["name"]).to_lowercase(), strs(&l["properties"]["prefixList"]))).collect(); let listed = s.props["runecloudPrefixes"].is_array();
+        match s.props["runecloudRules"].as_array() { None => f.why = missing(&x.name), Some(r) => { let mut l: Vec<(i64, Rule)> = r.iter().filter(|r| !r["properties"]["ruleState"].as_str().is_some_and(|s| s.eq_ignore_ascii_case("disabled"))).map(|r| (r["properties"]["priority"].as_i64().or_else(|| t(&r["name"]).parse().ok()).unwrap_or(i64::MAX), rule(r, &s.name, &lists, listed))).collect(); l.sort_by_key(|r| r.0); f.rules = Some(l.into_iter().map(|r| r.1).chain(nats).collect()); } }
+        f.waiting = s.props["runecloudPending"].as_array().map(|l| l.len());
+    } else { f.why = if id.is_some() { missing(&x.name) } else { Some(format!("{} goes by a rulestack that's shared by more than one subscription, and RuneCloud doesn't read those.", x.name)) }; }
+    (f, low(&c["trustSubnet"]["resourceId"]), low(&c["unTrustSubnet"]["resourceId"]))
+}
+fn public(v: &Inventory, a: &Value) -> String { let s = t(&a["address"]); if !s.is_empty() { return s; } low(&a["resourceId"]).and_then(|i| v.things.iter().find(|x| x.id == i)).map_or(String::new(), |x| t(&x.props["ipAddress"])) }
+fn rule(r: &Value, set: &str, lists: &HashMap<String, Vec<String>>, listed: bool) -> Rule {
+    let q = &r["properties"]; let strs = |v: &Value| arr(v).map(t).filter(|s| !s.is_empty()).collect::<Vec<String>>(); let truth = |v: &Value| *v == true || v.as_str().is_some_and(|s| s.eq_ignore_ascii_case("true"));
+    let side = |k: &str| { let a = &q[k]; let mut loose = arr(&a["feeds"]).next().is_some() || arr(&a["fqdnLists"]).next().is_some(); let mut l: Vec<String> = strs(&a["cidrs"]).into_iter().map(|c| if c.eq_ignore_ascii_case("any") { "*".into() } else { c }).collect(); for p in strs(&a["prefixLists"]) { match lists.get(&p.to_lowercase()) { Some(x) if listed => l.extend(x.iter().cloned()), _ => loose = true } } l.extend(strs(&a["countries"]).into_iter().map(|c| format!("the country {c}"))); if l.is_empty() && !loose { l.push("*".into()); } (l, loose) };
+    let ((from, a), (to, b)) = (side("source"), side("destination")); let mut needs: Vec<String> = strs(&q["applications"]).into_iter().filter(|a| !a.eq_ignore_ascii_case("any")).collect(); needs.extend(strs(&q["category"]["urlCustom"])); needs.extend(strs(&q["category"]["feeds"]).into_iter().filter(|f| !f.eq_ignore_ascii_case("any")));
+    // Ports come as "TCP:443" in one place and "tcp/443" in another.
+    let one = t(&q["protocol"]); let pairs: Vec<(String, String)> = strs(&q["protocolPortList"]).into_iter().chain([one.clone()]).filter_map(|p| { let (a, b) = p.split_once([':', '/'])?; Some((a.trim().to_uppercase(), b.trim().to_string())) }).collect(); if pairs.is_empty() && !one.eq_ignore_ascii_case("any") { needs.push("each application's usual ports".into()); }
+    Rule { name: { let n = t(&q["ruleName"]); if n.is_empty() { t(&r["name"]) } else { n } }, set: set.into(), kind: 1, allow: q["actionType"].as_str().is_some_and(|a| a.eq_ignore_ascii_case("allow")), protos: vec!["any".into()], ports: vec!["*".into()], from, to, loose: (a, b), pairs, not: (truth(&q["negateSource"]), truth(&q["negateDestination"])), needs, ..Default::default() }
+}

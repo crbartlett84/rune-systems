@@ -117,6 +117,8 @@ impl Az {
     pub fn admin_rules(&self, net: &str) -> Answer<Value> {
         let url = format!("{}{net}/listNetworkManagerEffectiveSecurityAdminRules?api-version=2024-05-01", self.arm); let (mut all, mut ask) = (vec![], json!({})); for _ in 0..500 { let v = match self.call(ARM, &url, Some(&ask)) { Ok(v) => v, Err(t) => return Answer::some(all, t) }; let Some(a) = v["value"].as_array() else { return Answer::some(all, Trouble::new(How::Failed, "The answer had no list in it.")) }; all.extend(a.iter().cloned()); match v["skipToken"].as_str().filter(|s| !s.is_empty()) { None => return Answer::got(all), Some(s) if ask["skipToken"] != s => ask = json!({ "skipToken": s }), Some(_) => return Answer::some(all, Trouble::new(How::Failed, "It kept giving the same page.")) } } Answer::some(all, Trouble::new(How::Failed, "There were too many pages."))
     }
+    /// What's been changed in a Cloud NGFW's rulestack and not deployed. It only reads, though Azure has it asked for with a POST.
+    pub fn pending(&self, stack: &str) -> Result<Value, Trouble> { let v = self.call(ARM, &format!("{}{stack}/getChangeLog?api-version=2025-10-08", self.arm), Some(&json!({})))?; if v["changes"].is_array() || v.as_object().is_some_and(|o| !o.contains_key("error")) { Ok(v) } else { Err(Trouble::new(How::Failed, "The answer made no sense.")) } }
     /// Asks Network Watcher about a machine: which rule it would use, or which way something would go. It sends no traffic and changes nothing.
     pub fn watcher(&self, watcher: &str, what: &str, ask: &Value) -> Result<Value, Trouble> {
         let mut url = format!("{}{watcher}/{what}?api-version=2024-05-01", self.arm); let mut asked = false; let began = std::time::Instant::now(); while began.elapsed() < Duration::from_secs(180) {

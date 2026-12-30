@@ -153,13 +153,14 @@ Rules from Azure Virtual Network Manager are read as well, and come before secur
 **Ask Azure**, under an answer, has Network Watcher say which rule and route it would use at each running machine. It works
 from what's in force now, sends no traffic and changes nothing. If Azure disagrees, RuneCloud says so, and to go by Azure. It's for IPv4 only.
 
-Those rules and Ask Azure need more than Reader. Network Contributor has it all, or a role of your own with these:
+Some of this needs more than Reader. Network Contributor has the first three, or make a role of your own with these:
 
 | For | Permission |
 | --- | --- |
 | Network Manager's rules | `Microsoft.Network/virtualNetworks/listNetworkManagerEffectiveSecurityAdminRules/action` |
 | Ask Azure, rules | `Microsoft.Network/networkWatchers/ipFlowVerify/action` |
 | Ask Azure, routes | `Microsoft.Network/networkWatchers/nextHop/action` |
+| Cloud NGFW, changes that wait | `PaloAltoNetworks.Cloudngfw/localRulestacks/getChangeLog/action` |
 
 Without them, everything else still works, and Blind spots says what's missing.
 
@@ -169,7 +170,10 @@ Without them, everything else still works, and Blind spots says what's missing.
 
 - **Azure Firewall** rules are read with everything else: the policy, the one above it, and older rules kept on the firewall
   itself. If you can't see all of them, it says so and answers can't tell.
-- **Palo Alto** isn't Azure's, so RuneCloud has to be given its rules. Open a configuration file saved from the firewall, or
+- **Cloud NGFW**, Palo Alto's service inside Azure, is read the same way when its rules are in an Azure rulestack. Rules
+  someone changed don't count until they're deployed, so while a change is waiting, answers can't tell. If Panorama or
+  Strata Cloud Manager keeps its rules, RuneCloud says so and doesn't read them.
+- **Palo Alto** machines aren't Azure's, so RuneCloud has to be given its rules. Open a configuration file saved from the firewall, or
   connect to it with its management address and an API key. A firewall run by Panorama leaves Panorama's rules out of its
   own file, so connect to that one.
 
@@ -178,7 +182,8 @@ give, only if Windows trusts its certificate, and it's gone when RuneCloud close
 passwords in the configuration are left out. After an answer, **Ask** has the firewall say which rule it would use.
 
 Rules that go by name, application or who's signed in can't be settled from addresses alone, so those answer can't tell.
-Cloud NGFW, Palo Alto's service inside Azure, isn't read yet.
+
+![A Cloud NGFW with its rules listed in order, and another whose rules are kept in Panorama](docs/ngfw.webp)
 
 **Addresses** lists every range in use and finds free ones of the size you need. It only knows what Azure knows, so check
 with whoever runs your addresses first.
