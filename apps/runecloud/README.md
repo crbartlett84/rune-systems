@@ -136,7 +136,14 @@ security groups, routes, peerings and firewalls, and back again.
 
 The answer is yes, no or can't tell. **Can't tell** means part of the way can't be seen: a firewall whose rules RuneCloud
 doesn't have, a route table you have no access to, or the far side of a gateway. RuneCloud never turns that into a yes. It
-doesn't check firewalls inside a machine, or whether anything is listening. IPv6 isn't checked yet.
+doesn't check firewalls inside a machine, or whether anything is listening.
+
+If a network has IPv6 too, choose IPv4 or IPv6 before you check, because the answers can differ. IPv6 only gets out to the
+internet when something is set up for it, Virtual WAN doesn't carry it, and a route that sends all IPv4 through a firewall
+does nothing for IPv6. The map says where that last one happens. Two things are always "Can't tell": ping over IPv6 through
+a security group, which Azure doesn't support, and IPv6 through Azure Firewall, which is still a preview.
+
+![The same machine and port over IPv6: no, because its NAT gateway only takes IPv4](docs/six.webp)
 
 It follows traffic through Virtual WAN hubs too: their route tables, routing intent, firewalls and the sites joined to them.
 Rules from Azure Virtual Network Manager are read as well, and come before security groups, as they do in Azure.
@@ -144,7 +151,7 @@ Rules from Azure Virtual Network Manager are read as well, and come before secur
 ![One machine to another through a Virtual WAN hub: yes, by way of the firewall inside the hub](docs/hub.webp)
 
 **Ask Azure**, under an answer, has Network Watcher say which rule and route it would use at each running machine. It works
-from what's in force now, sends no traffic and changes nothing. If Azure disagrees, RuneCloud says so, and to go by Azure.
+from what's in force now, sends no traffic and changes nothing. If Azure disagrees, RuneCloud says so, and to go by Azure. It's for IPv4 only.
 
 Those rules and Ask Azure need more than Reader. Network Contributor has it all, or a role of your own with these:
 

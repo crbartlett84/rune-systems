@@ -9,7 +9,7 @@ use std::fmt::Write as _;
 #[derive(Debug, Clone, Default, PartialEq)] pub struct Chart { pub w: f32, pub h: f32, pub cards: Vec<Card>, pub wires: Vec<Wire>, /** Where the ones joined to nothing begin. */ pub alone: Option<f32> }
 pub const W: f32 = 250.; pub const ROW: f32 = 19.; pub const HEAD: f32 = 62.; const MOST: usize = 8;
 /// What a card says under its name.
-pub fn under(n: &Net) -> String { let r = if n.ranges.is_empty() { "Addresses not known".to_string() } else { n.ranges.iter().take(2).map(|r| r.to_string()).collect::<Vec<_>>().join(", ") + &if n.ranges.len() > 2 { format!(" and {} more", n.ranges.len() - 2) } else { String::new() } }; if n.six { r + ", and IPv6" } else { r } }
+pub fn under(n: &Net) -> String { let r = if n.ranges.is_empty() { "Addresses not known".to_string() } else { n.ranges.iter().take(2).map(|r| r.to_string()).collect::<Vec<_>>().join(", ") + &if n.ranges.len() > 2 { format!(" and {} more", n.ranges.len() - 2) } else { String::new() } }; r }
 pub fn badge(n: &Net) -> String { if n.wan { return "Virtual WAN hub".into(); } if !n.seen { return "You can't open this one".into(); } let mut o = vec![]; if n.gate.is_some() { o.push("Gateway"); } if n.wall.is_some() { o.push("Firewall"); } if o.is_empty() { n.place.clone() } else { o.join(", ") } }
 pub fn rows(n: &Net) -> (usize, usize) { let k = n.subnets.len(); if k > MOST { (MOST - 1, k - MOST + 1) } else { (k, 0) } }
 fn tall(n: &Net) -> f32 { let (a, b) = rows(n); HEAD + if a > 0 { a as f32 * ROW + 9. } else { 4. } + if b > 0 { ROW } else { 0. } }

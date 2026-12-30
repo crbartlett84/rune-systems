@@ -1,18 +1,18 @@
 //! Firewalls on the Network page: what Azure's own let through, and the ones RuneCloud has to be given.
 use super::*;
 use gpui_kit::component::switch::Switch;
-use cloud::{grid::{Cidr, Grid, Proto}, palo::{self, Box_, Held, NOTE, Palo}};
+use cloud::{grid::{Cidr, Grid, Ip, Proto}, palo::{self, Box_, Held, NOTE, Palo}};
 
 type Ask = (usize, String, String, Cidr, Cidr);
 /// `form` is the address in Azure that's being connected, and the firewall it replaces.
-pub struct Walls { held: Vec<Held>, form: Option<u32>, keep: bool, busy: bool, bad: Option<String>, open: Option<(bool, usize)>, place: Entity<InputState>, key: Entity<InputState>, pub ask: Option<(Ask, Proto, u16)>, asking: bool, pub said: Option<Result<String, String>>, _subs: Vec<Subscription> }
+pub struct Walls { held: Vec<Held>, form: Option<Ip>, keep: bool, busy: bool, bad: Option<String>, open: Option<(bool, usize)>, place: Entity<InputState>, key: Entity<InputState>, pub ask: Option<(Ask, Proto, u16)>, asking: bool, pub said: Option<Result<String, String>>, _subs: Vec<Subscription> }
 impl Walls {
     pub fn new(held: Vec<Held>, w: &mut Window, cx: &mut Context<RuneCloud>) -> Self {
         let place = cx.new(|cx| InputState::new(w, cx).placeholder("Like fw.contoso.com")); let key = cx.new(|cx| { let mut s = InputState::new(w, cx).placeholder("Paste a key"); s.set_masked(true, w, cx); s }); let subs = [&place, &key].map(|e| cx.subscribe_in(e, w, |a: &mut RuneCloud, _, e: &InputEvent, w, cx| if let InputEvent::PressEnter { .. } = e { a.connect_wall(w, cx) })).into();
         Self { held, form: None, keep: false, busy: false, bad: None, open: None, place, key, ask: None, asking: false, said: None, _subs: subs }
     }
 }
-fn at(ip: u32) -> String { Cidr { at: ip, bits: 32 }.to_string() }
+fn at(ip: Ip) -> String { Cidr::of(ip).to_string() }
 #[cfg(not(feature = "pretend"))] fn dial(place: &str, key: &str) -> Result<Box_, String> { Box_::new(place, key) }
 #[cfg(feature = "pretend")] fn dial(place: &str, key: &str) -> Result<Box_, String> { let b = Box_::new(place, key)?; Ok(if made_up() { Box_::pretend(&FAKE.get_or_init(cloud::pretend::Azure::start).base) } else { b }) }
 impl RuneCloud {
@@ -21,24 +21,24 @@ impl RuneCloud {
     fn nth(&self, n: usize) -> Option<usize> { self.walls.held.iter().enumerate().filter(|h| h.1.tenant == self.inv.tenant).nth(n).map(|h| h.0) }
     fn walls_changed(&mut self, w: &mut Window, cx: &mut Context<Self>) { if let Err(e) = keep::keep_firewalls(&self.walls.held) { w.push_notification(Notification::error(e), cx); } self.map_out(w, cx); if self.reporting.is(cloud::report::Kind::Network) { self.report(w, cx); } cx.notify(); }
     /// Takes in what was read, in place of what was there for the same address.
-    fn take_wall(&mut self, ip: u32, mut h: Held, w: &mut Window, cx: &mut Context<Self>) {
+    fn take_wall(&mut self, ip: Ip, mut h: Held, w: &mut Window, cx: &mut Context<Self>) {
         let ip = at(ip); let t = self.inv.tenant.clone(); h.tenant = t.clone(); h.palo.at = secs(); let mut ways = vec![ip.clone()]; for o in self.walls.held.iter_mut().filter(|o| o.tenant == t) { if o.palo.ways.contains(&ip) { for q in std::mem::take(&mut o.palo.ways) { if !ways.contains(&q) { ways.push(q); } } } } h.palo.ways = ways; self.walls.held.retain(|o| !o.palo.ways.is_empty());
         cloud::logs::noted("Read a firewall's rules", &format!("{}, {}", h.palo.name, some(h.palo.count(), "rule")), &format!("From {}", h.palo.from)); let l = &mut self.walls; l.held.push(h); l.form = None; l.bad = None; l.open = None; self.walls_changed(w, cx);
     }
-    fn open_wall(&mut self, ip: u32, w: &mut Window, cx: &mut Context<Self>) {
+    fn open_wall(&mut self, ip: Ip, w: &mut Window, cx: &mut Context<Self>) {
         let r = cx.prompt_for_paths(PathPromptOptions { files: true, directories: false, multiple: false, prompt: None });
         cx.spawn_in(w, async move |this, cx| { let Ok(Ok(Some(p))) = r.await else { return }; let Some(p) = p.into_iter().next() else { return }; let name = p.file_name().map_or(String::new(), |n| n.to_string_lossy().into_owned()); this.update(cx, |a, cx| { a.walls.busy = true; a.walls.bad = None; cx.notify(); }).ok();
             let r = cx.background_executor().spawn(async move { if std::fs::metadata(&p).is_ok_and(|m| m.len() > 200 << 20) { return Err("That file is too big to be a firewall's configuration.".to_string()); } let t = std::fs::read_to_string(&p).map_err(|e| format!("That file couldn't be read: {e}"))?; palo::read(&t, None) }).await;
             this.update_in(cx, |a, w, cx| { a.walls.busy = false; match r { Ok(mut q) => { q.from = name; a.take_wall(ip, Held { palo: q, ..Default::default() }, w, cx); } Err(e) => a.walls.bad = Some(e) } cx.notify(); }).ok(); }).detach();
     }
-    fn wall_form(&mut self, ip: u32, w: &mut Window, cx: &mut Context<Self>) { let h = self.walls.held.iter().find(|h| h.tenant == self.inv.tenant && h.palo.ways.contains(&at(ip))); let (p, k) = h.map_or((String::new(), false), |h| (h.place.clone(), h.kept)); let l = &mut self.walls; l.form = Some(ip); l.bad = None; l.keep = k; let go = if p.is_empty() { l.place.clone() } else { l.key.clone() }; l.place.update(cx, |s, cx| s.set_value(p, w, cx)); l.key.update(cx, |s, cx| s.set_value("", w, cx)); go.update(cx, |s, cx| s.focus(w, cx)); cx.notify(); }
+    fn wall_form(&mut self, ip: Ip, w: &mut Window, cx: &mut Context<Self>) { let h = self.walls.held.iter().find(|h| h.tenant == self.inv.tenant && h.palo.ways.contains(&at(ip))); let (p, k) = h.map_or((String::new(), false), |h| (h.place.clone(), h.kept)); let l = &mut self.walls; l.form = Some(ip); l.bad = None; l.keep = k; let go = if p.is_empty() { l.place.clone() } else { l.key.clone() }; l.place.update(cx, |s, cx| s.set_value(p, w, cx)); l.key.update(cx, |s, cx| s.set_value("", w, cx)); go.update(cx, |s, cx| s.focus(w, cx)); cx.notify(); }
     fn connect_wall(&mut self, w: &mut Window, cx: &mut Context<Self>) { let l = &self.walls; let Some(ip) = l.form else { return }; let (p, k) = (l.place.read(cx).value().trim().to_string(), l.key.read(cx).value().trim().to_string()); let kept = l.keep; self.dial_wall(ip, p, k, kept, w, cx); }
-    fn dial_wall(&mut self, ip: u32, place: String, key: String, kept: bool, w: &mut Window, cx: &mut Context<Self>) {
+    fn dial_wall(&mut self, ip: Ip, place: String, key: String, kept: bool, w: &mut Window, cx: &mut Context<Self>) {
         if self.walls.busy { return; } let b = match dial(&place, &key) { Ok(b) => b, Err(e) => { self.walls.bad = Some(e); cx.notify(); return; } }; self.walls.busy = true; self.walls.bad = None; cx.notify(); let to = place.clone();
         cx.spawn_in(w, async move |this, cx| { let r = cx.background_executor().spawn(async move { cloud::logs::must("Connected to a firewall", &to, "To read its configuration")?; b.config() }).await; this.update_in(cx, |a, w, cx| { a.walls.busy = false; match r { Ok(mut q) => { q.from = place.clone(); let e = a.walls.key.clone(); e.update(cx, |s, cx| s.set_value("", w, cx)); a.take_wall(ip, Held { palo: q, place, key, kept, ..Default::default() }, w, cx); } Err(e) => { cloud::logs::noted("Couldn't read a firewall", &place, &e); a.walls.bad = Some(e); } } cx.notify(); }).ok(); }).detach();
     }
-    fn again(&mut self, ip: u32, n: usize, w: &mut Window, cx: &mut Context<Self>) { let Some(h) = self.nth(n).map(|i| self.walls.held[i].clone()) else { return }; if h.key.is_empty() { self.wall_form(ip, w, cx) } else { self.dial_wall(ip, h.place, h.key, h.kept, w, cx) } }
-    fn same_wall(&mut self, ip: u32, n: usize, w: &mut Window, cx: &mut Context<Self>) { if let Some(i) = self.nth(n) { self.walls.held[i].palo.ways.push(at(ip)); self.walls_changed(w, cx); } }
+    fn again(&mut self, ip: Ip, n: usize, w: &mut Window, cx: &mut Context<Self>) { let Some(h) = self.nth(n).map(|i| self.walls.held[i].clone()) else { return }; if h.key.is_empty() { self.wall_form(ip, w, cx) } else { self.dial_wall(ip, h.place, h.key, h.kept, w, cx) } }
+    fn same_wall(&mut self, ip: Ip, n: usize, w: &mut Window, cx: &mut Context<Self>) { if let Some(i) = self.nth(n) { self.walls.held[i].palo.ways.push(at(ip)); self.walls_changed(w, cx); } }
     fn drop_wall(&mut self, n: usize, w: &mut Window, cx: &mut Context<Self>) { if let Some(i) = self.nth(n) { let h = self.walls.held.remove(i); cloud::logs::noted("Forgot a firewall", &h.palo.name, "Its rules, and any key, are off this PC"); self.walls.open = None; self.walls.form = None; self.walls_changed(w, cx); } }
     fn put_to_wall(&mut self, w: &mut Window, cx: &mut Context<Self>) {
         let Some(((n, a, b, x, y), pr, port)) = self.walls.ask.clone() else { return }; let Some(h) = self.nth(n).map(|i| self.walls.held[i].clone()) else { return }; let d = match dial(&h.place, &h.key) { Ok(d) => d, Err(e) => { self.walls.said = Some(Err(e)); cx.notify(); return; } }; self.walls.asking = true; self.walls.said = None; cx.notify(); let was = self.walls.ask.clone();

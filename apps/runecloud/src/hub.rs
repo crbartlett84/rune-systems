@@ -40,7 +40,7 @@ impl Hub {
 fn next(id: &str, fires: &HashMap<String, usize>, hubs: &[Hub]) -> Next { let id = id.to_lowercase(); if let Some(f) = fires.get(&id) { return Next::Fire(*f); } if let Some(j) = hubs.iter().flat_map(|h| h.joins.iter().map(move |j| (h, j))).find(|(h, j)| id == format!("{}/hubvirtualnetworkconnections/{}", h.id, j.name.to_lowercase())) && let Some(n) = j.1.net { return Next::Net(n); } Next::Other(tail(&id).into()) }
 /// What a joined network is told by its hub. Routes someone wrote come first, since they win over ones that spread.
 pub fn lanes(hubs: &[Hub], n: usize, j: &Join, fires: &HashMap<String, usize>, ranges: &dyn Fn(usize) -> Vec<Cidr>) -> Vec<Lane> {
-    let h = &hubs[n]; let mut o = vec![]; let Some(x) = h.table(j) else { return o }; let zero = Cidr { at: 0, bits: 0 };
+    let h = &hubs[n]; let mut o = vec![]; let Some(x) = h.table(j) else { return o }; let zero = Cidr::all(false); /* Virtual WAN only carries IPv4. */ let ranges = |n: usize| ranges(n).into_iter().filter(|r| !r.six()).collect::<Vec<_>>();
     if let Some(p) = &h.private { let to = next(p, fires, hubs); for r in ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"] { o.push(Lane { range: Cidr::parse(r).unwrap(), next: to.clone() }); } }
     if j.out && let Some(p) = &h.internet { o.push(Lane { range: zero, next: next(p, fires, hubs) }); }
     for (_, l, hop) in &x.routes { for d in l { if let Some(c) = Cidr::parse(d) { if c.bits == 0 && !j.out || h.private.is_some() && c.bits > 0 && c.private() { continue; } o.push(Lane { range: c, next: next(hop, fires, hubs) }); } } }
