@@ -16,6 +16,7 @@ pub mod paper;
 pub mod plan;
 pub mod price;
 pub mod relo;
+pub mod trim;
 pub mod report;
 pub mod repos;
 pub mod request;

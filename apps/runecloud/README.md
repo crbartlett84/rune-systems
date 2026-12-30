@@ -49,7 +49,7 @@ It can't list a thing that nothing mentions and that Azure doesn't show you.
 ![Fourteen things worth a look at Contoso, from an account that can reach every subscription to a role given twice](docs/access.webp)
 
 Ctrl+U. Who can do what in Azure, and what looks like more than they need. It reads when you ask it to, takes a few
-minutes in a large company, and changes nothing.
+minutes in a large company.
 
 It puts three lists together: the roles in Azure at every level, what's waiting in PIM, and who's in each group in Entra,
 however deep. Each role is weighed by what it allows, not by its name, so a role your company made that can do anything is
@@ -66,6 +66,25 @@ shown as one.
 **People and apps** lists everyone with all they hold, and through which group. **By place** shows everyone who reaches a
 subscription or resource group, wherever their access was given. **Copy as a table** pastes into Excel with a column to
 decide in, and **Review document** makes a Word file with room to decide on each line and sign.
+
+### Taking access away
+
+![A change waiting for approval: Priya Nair loses Owner on a resource group and can still do the same there](docs/take-away.webp)
+
+**Pick** a role on any of the three, or everything a finding lists, then **Review taking them away**. It goes to
+[Changes](#changes) and is approved there like anything else, with a change request if it touches production.
+
+Before you approve, it says what losing it means: who's in the group, whether an app runs on it, when they last changed
+something, and whether they can still do the same another way. It won't take away your own access, or leave a subscription
+with nobody who can always give access. Right before it runs, every role is read again, and if one has changed, nothing
+happens.
+
+**Give it back** on a finished change puts back the same role, for the same account, in the same place, with an approval of
+its own. A deleted account can't be given anything.
+
+It only does roles that are always on in Azure. PIM looks after its own, and who's in a group is changed in Entra.
+
+### What it can't see
 
 What can't be read is a blind spot, never an empty list. If you can't see who's in a group, it says so, and nobody is called
 deleted unless Entra was asked and didn't know them. You need Reader in Azure and Directory Readers in Entra. Last sign-ins
@@ -239,11 +258,11 @@ You need permission to view work items, and to contribute to the repo and its pu
 
 ![A change waiting for approval: one thing destroyed, one changed and two created, with every setting shown](docs/change-plan.webp)
 
-Carries out a Terraform change, a script or a move, with nothing hidden. Off until you turn on **Let RuneCloud run changes**. Ctrl+R opens it.
+Carries out a Terraform change, a script, a move or a change to who has access, with nothing hidden. Off until you turn on **Let RuneCloud run changes**. Ctrl+R opens it.
 
 1. **Plan.** RuneCloud plans what's on a repo's main branch. It never runs a draft. Nothing changes yet.
 2. **Read.** You see everything that would happen, with what's destroyed first, what it costs, what your rules say, and how to undo it.
-3. **Approve.** That approves this plan and nothing else. If something is destroyed, or it's production, you type its name. An approval lasts a day.
+3. **Approve.** That approves this plan and nothing else. If something is destroyed, access changes, or it's production, you type its name. An approval lasts a day.
 4. **Run.** RuneCloud plans again first. If the code, the state or Azure has changed so that anything would be different, it stops and changes nothing. Otherwise it applies the plan with your sign-in, showing each step.
 5. **Check.** It plans once more, to show whether Azure now matches the code, and says what was done, what wasn't and why.
 
