@@ -435,7 +435,7 @@ What can move comes from [Azure resource types for move operations](https://lear
 
 ![34 of Contoso's VMware machines, what they'd cost in Azure, and what's in the way of them](docs/migrate.webp)
 
-Ctrl+Shift+M. Plans a move from VMware to Azure. Read vCenter, or open an RVTools export (`.xlsx`), and RuneCloud says:
+Ctrl+Shift+M. Plans a move from VMware to Azure. Read vCenter, or open an RVTools export (`.xlsx`), add months of use from Aria Operations if you have it, and RuneCloud says:
 
 - **What's in the way.** Shared and raw disks, 32-bit and unsupported systems, disks that are too big, USB keys, names Azure
   won't take, and more, each with what to do about it. It goes by
@@ -471,7 +471,22 @@ everything in it. One ESXi host works too. Accounts that sign in through another
 **Sizing by how busy they've been** takes what each machine used for 95% of the last month, or of the last day if that was more,
 and adds 30%. Those are averages, over two hours for the month and five minutes for the day, so short peaks don't show. A machine
 never gets less than half the memory it has, because VMware only counts memory that was touched lately. An export doesn't have
-these figures, and neither does a single ESXi host.
+these figures, and neither does a single ESXi host. Aria Operations can add them.
+
+### Adding what Aria Operations knows
+
+![A machine that fits a smaller size, with a warning that it used all its cores at month end](docs/migrate-aria.webp)
+
+vCenter keeps a month of how busy machines have been. VMware Aria Operations (vRealize Operations before, VCF Operations since)
+keeps about half a year in detail unless someone changed that, so it has month and quarter ends too. **Add from Aria Operations** puts
+its figures into the plan you have, whether that came from vCenter or an export.
+
+- **The account** needs Aria's own **ReadOnly** role, for all objects. If it's a company account, say where it signs in from: that's
+  the name in the list on Aria's sign-in page. The certificate and the password work as they do for vCenter.
+- **What it takes** is the busiest five minutes of every hour, for up to 180 days, and what covers 95% of those.
+- **Busy days.** If a smaller size couldn't carry a machine's busiest hour, the plan says so, with the day it was.
+- **Only what's certain.** Machines are matched by name and by vCenter's own number for them. One that Aria has twice, or that looks
+  like another machine, keeps what it had, and the page says how many there were.
 
 **What it can't know:** which machines depend on each other, and what's inside them, like BitLocker or dynamic disks. Prices
 leave out backups, traffic, networks and any discount you have. Room in your limits isn't a promise either: Azure can run out of a
