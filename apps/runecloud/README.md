@@ -136,8 +136,25 @@ security groups, routes, peerings and firewalls, and back again.
 
 The answer is yes, no or can't tell. **Can't tell** means part of the way can't be seen: a firewall whose rules RuneCloud
 doesn't have, a route table you have no access to, or the far side of a gateway. RuneCloud never turns that into a yes. It
-doesn't check firewalls inside a machine, or whether anything is listening. IPv6, how a Virtual WAN hub routes, and rules
-from Azure Virtual Network Manager aren't checked yet.
+doesn't check firewalls inside a machine, or whether anything is listening. IPv6 isn't checked yet.
+
+It follows traffic through Virtual WAN hubs too: their route tables, routing intent, firewalls and the sites joined to them.
+Rules from Azure Virtual Network Manager are read as well, and come before security groups, as they do in Azure.
+
+![One machine to another through a Virtual WAN hub: yes, by way of the firewall inside the hub](docs/hub.webp)
+
+**Ask Azure**, under an answer, has Network Watcher say which rule and route it would use at each running machine. It works
+from what's in force now, sends no traffic and changes nothing. If Azure disagrees, RuneCloud says so, and to go by Azure.
+
+Those rules and Ask Azure need more than Reader. Network Contributor has it all, or a role of your own with these:
+
+| For | Permission |
+| --- | --- |
+| Network Manager's rules | `Microsoft.Network/virtualNetworks/listNetworkManagerEffectiveSecurityAdminRules/action` |
+| Ask Azure, rules | `Microsoft.Network/networkWatchers/ipFlowVerify/action` |
+| Ask Azure, routes | `Microsoft.Network/networkWatchers/nextHop/action` |
+
+Without them, everything else still works, and Blind spots says what's missing.
 
 **Firewalls** shows what the firewalls on your routes let through.
 

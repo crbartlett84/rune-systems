@@ -113,6 +113,17 @@ impl Az {
             }
         } Err(Trouble::new(How::Failed, "Azure was still checking after half an hour."))
     }
+    /// The rules a network manager puts on a network, from every manager there is, seen or not. It hands over 20 at a time.
+    pub fn admin_rules(&self, net: &str) -> Answer<Value> {
+        let url = format!("{}{net}/listNetworkManagerEffectiveSecurityAdminRules?api-version=2024-05-01", self.arm); let (mut all, mut ask) = (vec![], json!({})); for _ in 0..500 { let v = match self.call(ARM, &url, Some(&ask)) { Ok(v) => v, Err(t) => return Answer::some(all, t) }; let Some(a) = v["value"].as_array() else { return Answer::some(all, Trouble::new(How::Failed, "The answer had no list in it.")) }; all.extend(a.iter().cloned()); match v["skipToken"].as_str().filter(|s| !s.is_empty()) { None => return Answer::got(all), Some(s) if ask["skipToken"] != s => ask = json!({ "skipToken": s }), Some(_) => return Answer::some(all, Trouble::new(How::Failed, "It kept giving the same page.")) } } Answer::some(all, Trouble::new(How::Failed, "There were too many pages."))
+    }
+    /// Asks Network Watcher about a machine: which rule it would use, or which way something would go. It sends no traffic and changes nothing.
+    pub fn watcher(&self, watcher: &str, what: &str, ask: &Value) -> Result<Value, Trouble> {
+        let mut url = format!("{}{watcher}/{what}?api-version=2024-05-01", self.arm); let mut asked = false; let began = std::time::Instant::now(); while began.elapsed() < Duration::from_secs(180) {
+            let auth = format!("Bearer {}", self.token(ARM)?); let r = if asked { self.a.get(&url).header("Authorization", auth).call() } else { self.a.post(&url).header("Authorization", auth).send_json(ask) }; let mut r = r.map_err(unreached)?; let code = r.status().as_u16(); let head = |k: &str| r.headers().get(k).and_then(|h| h.to_str().ok()).map(String::from); let next = head("location"); let wait = head("retry-after").and_then(|w| w.trim().parse::<u64>().ok()).unwrap_or(3).clamp(1, 20); let v: Value = r.body_mut().with_config().limit(5 << 20).read_json().unwrap_or(Value::Null);
+            match code { 200 if v.is_object() => return Ok(v), 202 => { asked = true; match next { Some(n) if n.starts_with(&format!("{}/", self.arm)) => url = n, Some(_) => return Err(Trouble::new(How::Failed, "The answer was on another server, so it wasn't followed.")), None if url.contains(what) => return Err(Trouble::new(How::Failed, "Azure didn't say where its answer would be.")), None => {} } thread::sleep(if self.vaults.is_some() { self.patience } else { Duration::from_secs(wait) }); } 200..=299 => return Err(Trouble::new(How::Failed, "The answer made no sense.")), c => return Err(refused(c, &v)) }
+        } Err(Trouble::new(How::Failed, "Azure took more than three minutes, so RuneCloud stopped waiting."))
+    }
     pub fn arm_ask(&self, path: &str) -> Answer<Value> { self.list(ARM, &self.arm, path, Some(&json!({}))) }
     /// What a subscription has cost. The answer is a table, and one in many parts has to stay with Azure.
     pub fn cost(&self, sub: &str, ask: &Value) -> crate::costs::Rows {

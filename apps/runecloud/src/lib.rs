@@ -6,7 +6,7 @@ pub mod costs;
 pub mod chart;
 pub mod drift;
 pub mod exec;
-pub mod grid;
+pub mod grid; pub mod hub;
 pub mod inventory;
 pub mod logs;
 pub mod migrate; pub mod moves;
