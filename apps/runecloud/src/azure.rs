@@ -133,6 +133,12 @@ impl Az {
             match (code, c.as_str()) { (429 | 500..=599, _) => { last = Trouble::new(How::Failed, format!("Azure answered with error {code}.")); thread::sleep(self.patience * 2u32.pow(go)); } (_, "AuthorizationFailure" | "PublicAccessNotPermitted" | "NetworkSecurityPerimeterDenied") => return Err(Trouble::new(How::Blocked, format!("It only answers on networks it knows, and this isn't one. ({c})"))), (401 | 403, _) => return Err(Trouble::new(How::Denied, format!("You don't have permission to read what's in it. ({})", if c.is_empty() { code.to_string() } else { c }))), (404, _) => return Err(Trouble::new(How::Missing, "It isn't there.")), _ => return Err(Trouble::new(How::Failed, format!("Azure answered with error {code}. ({c})"))) }
         } Err(last)
     }
+    /// When someone last changed something in a subscription, between two times. Azure keeps 90 days.
+    pub fn acted(&self, sub: &str, who: &str, from: i64, to: i64) -> Result<Option<i64>, Trouble> {
+        let at = |n: i64| jiff::Timestamp::from_second(n).map_or(String::new(), |t| t.to_string()); let who = who.replace('\'', "''"); let mut url = format!("{}/subscriptions/{sub}/providers/Microsoft.Insights/eventtypes/management/values?api-version=2015-04-01&$filter={}&$select=eventTimestamp", self.arm, crate::repos::coded(&format!("eventTimestamp ge '{}' and eventTimestamp le '{}' and caller eq '{who}'", at(from), at(to))));
+        // The newest come first, but a page can be empty with more to follow.
+        for _ in 0..20 { let v = self.call(ARM, &url, None)?; let Some(a) = v["value"].as_array() else { return Err(Trouble::new(How::Failed, "The answer had no list in it.")) }; if let Some(n) = a.iter().filter_map(|e| e["eventTimestamp"].as_str()?.parse::<jiff::Timestamp>().ok()).map(|t| t.as_second()).max() { return Ok(Some(n)); } match v["nextLink"].as_str().filter(|n| !n.is_empty()) { None => return Ok(None), Some(n) if n.starts_with(&format!("{}/", self.arm)) => url = n.into(), Some(_) => return Err(Trouble::new(How::Failed, "The next page was on another server, so it wasn't followed.")) } } Err(Trouble::new(How::Failed, "There were too many pages."))
+    }
     /// The names of what's in a storage account, or in a container.
     pub fn blobs(&self, account: &str, path: &str, tag: &str) -> Answer<String> {
         let mut all = vec![]; let mut mark = String::new(); for _ in 0..200 { let t = match self.blob(account, &format!("{path}{mark}")) { Ok(t) => t, Err(e) => return Answer::some(all, e) }; if !t.contains("<EnumerationResults") { return Answer::some(all, Trouble::new(How::Failed, "The answer had no list in it.")); } all.extend(between(&t, tag).iter().filter_map(|x| between(x, "Name").into_iter().next())); match between(&t, "NextMarker").into_iter().next().filter(|m| !m.is_empty()) { None => return Answer::got(all), Some(m) => mark = format!("&marker={}", crate::repos::coded(&m)) } } Answer::some(all, Trouble::new(How::Failed, "There were too many pages."))
@@ -151,10 +157,13 @@ impl Az {
     }
     /// Azure Resource Graph: one question across everything this person can read. It leaves out what they can't,
     /// without a word, which is why the inventory looks for gaps in other ways too.
-    pub fn search(&self, query: &str) -> Answer<Value> {
+    pub fn search(&self, query: &str) -> Answer<Value> { self.searched(query, false) }
+    /// The same, with what's inherited from management groups and from the very top.
+    pub fn search_above(&self, query: &str) -> Answer<Value> { self.searched(query, true) }
+    fn searched(&self, query: &str, above: bool) -> Answer<Value> {
         let (mut all, mut skip): (Vec<Value>, Option<String>) = (vec![], None); let url = format!("{}/providers/Microsoft.ResourceGraph/resources?api-version=2022-10-01", self.arm);
         for _ in 0..2000 {
-            let mut o = json!({ "resultFormat": "objectArray", "$top": 1000 }); if let Some(s) = &skip { o["$skipToken"] = json!(s); }
+            let mut o = json!({ "resultFormat": "objectArray", "$top": 1000 }); if above { o["authorizationScopeFilter"] = json!("AtScopeAboveAndBelow"); } if let Some(s) = &skip { o["$skipToken"] = json!(s); }
             let v = match self.call(ARM, &url, Some(&json!({ "query": query, "options": o }))) { Ok(v) => v, Err(t) => return Answer::some(all, t) };
             let Some(a) = v["data"].as_array() else { return Answer::some(all, Trouble::new(How::Failed, "The answer had no list in it.")) }; all.extend(a.iter().cloned()); let total = v["totalRecords"].as_u64().unwrap_or(0) as usize;
             match v["$skipToken"].as_str().filter(|s| !s.is_empty()) {

@@ -44,6 +44,36 @@ changes. If a role waiting in PIM would fix it, RuneCloud says which.
 
 It can't list a thing that nothing mentions and that Azure doesn't show you.
 
+## Access
+
+![Fourteen things worth a look at Contoso, from an account that can reach every subscription to a role given twice](docs/access.webp)
+
+Ctrl+U. Who can do what in Azure, and what looks like more than they need. It reads when you ask it to, takes a few
+minutes in a large company, and changes nothing.
+
+It puts three lists together: the roles in Azure at every level, what's waiting in PIM, and who's in each group in Entra,
+however deep. Each role is weighed by what it allows, not by its name, so a role your company made that can do anything is
+shown as one.
+
+**Worth a look** has what stands out, the worst first:
+
+- Someone who can reach every subscription, or an app that can give access to others.
+- More than three people who can give access to a subscription, or only one.
+- Accounts that are turned off, deleted, from another company, or not used for 90 days.
+- Strong access that's always on, and strong accounts that changed nothing in 90 days.
+- Roles given twice, given to a person and not a group, or given to a group with nobody in it.
+
+**People and apps** lists everyone with all they hold, and through which group. **By place** shows everyone who reaches a
+subscription or resource group, wherever their access was given. **Copy as a table** pastes into Excel with a column to
+decide in, and **Review document** makes a Word file with room to decide on each line and sign.
+
+What can't be read is a blind spot, never an empty list. If you can't see who's in a group, it says so, and nobody is called
+deleted unless Entra was asked and didn't know them. You need Reader in Azure and Directory Readers in Entra. Last sign-ins
+also need Reports Reader and an Entra P1 licence.
+
+It doesn't cover access inside databases, storage keys, Entra roles other than global administrator, or groups people can
+join through PIM.
+
 ## Network
 
 ![Contoso's networks: a hub with a firewall and a gateway, six networks peered with it, one that can't be opened, and two offices, one of them cut off](docs/network.webp)
@@ -85,7 +115,7 @@ Cloud NGFW, Palo Alto's service inside Azure, isn't read yet.
 **Addresses** lists every range in use and finds free ones of the size you need. It only knows what Azure knows, so check
 with whoever runs your addresses first.
 
-The **as-built document** is the sixth report: the picture, every network, subnet, joining, route, firewall and rule, as Word or a web
+The **as-built document** is one of the reports: the picture, every network, subnet, joining, route, firewall and rule, as Word or a web
 page.
 
 ## Watch
@@ -297,7 +327,7 @@ What can move comes from [Azure resource types for move operations](https://lear
 
 ![The monthly summary: what it cost, where the month is heading, and what needs attention, with an opening written above it](docs/report.webp)
 
-Ctrl+E. Six reports, each written for the person who'll read it. Save one as Word, or as a web page that opens offline and
+Ctrl+E. Seven reports, each written for the person who'll read it. Save one as Word, or as a web page that opens offline and
 prints. RuneCloud sends nothing to anyone.
 
 | Report | For | What's in it |
@@ -307,6 +337,7 @@ prints. RuneCloud sends nothing to anyone.
 | **Audit pack** | Auditors and security | Changes RuneCloud carried out and who approved them, changes made by hand, what's open to the internet, secrets that end, machines without a backup, and the audit log |
 | **Change record** | The change board, afterwards | What was approved, what happened to each thing, and what the check afterwards found |
 | **Move readiness** | The people whose things move | Whether it would work, what to do first, and who to tell |
+| **Access review** | Whoever approves access, and auditors | What stands out, and everyone's access with room to decide and sign |
 | **Network as-built** | Whoever looks after the network next | The map, and every network, subnet, route, firewall and rule |
 
 Every report about Azure ends with **what it doesn't show**: each place RuneCloud couldn't read, and whether someone has
@@ -394,7 +425,7 @@ Neither holds sign-ins, keys, secret values, what's in a file, or what was said 
 
 ## What it leaves on the PC
 
-The last inventory, a snapshot of each day, the owners you set, changes you've planned and run, costs and repos read, your settings, the blind spots you know about, an AI key if you gave one, the rules of firewalls you've added and any key you chose to keep, what Watch has mentioned, and the change log, in `%APPDATA%\Rune Systems\RuneCloud`, locked to your
+The last inventory, who has access if you've read that, a snapshot of each day, the owners you set, changes you've planned and run, costs and repos read, your settings, the blind spots you know about, an AI key if you gave one, the rules of firewalls you've added and any key you chose to keep, what Watch has mentioned, and the change log, in `%APPDATA%\Rune Systems\RuneCloud`, locked to your
 Windows account. Sign-ins stay with the Azure CLI and the GitHub CLI. It asks key vaults for names and dates, never values. Turning Watch on adds a Start menu shortcut, because Windows only shows notifications from programs that have one.
 
 Free and open source under the GPL v3.

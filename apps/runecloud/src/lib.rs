@@ -1,5 +1,5 @@
 //! Reads Azure and Terraform plans. With leave, it can propose a change as a draft pull request, or run one a person approved.
-pub mod answer;
+pub mod access; pub mod answer;
 pub mod ask;
 pub mod azure;
 pub mod costs;
