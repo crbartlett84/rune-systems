@@ -46,7 +46,7 @@ It can't list a thing that nothing mentions and that Azure doesn't show you.
 
 ## Network
 
-![Contoso's networks: a hub with a firewall and a gateway, five networks peered with it, one that can't be opened, and two offices, one of them cut off](docs/network.webp)
+![Contoso's networks: a hub with a firewall and a gateway, six networks peered with it, one that can't be opened, and two offices, one of them cut off](docs/network.webp)
 
 Ctrl+N. Everything here comes from settings RuneCloud has already read. It sends no traffic.
 
@@ -56,19 +56,36 @@ has. A network you can't open is on it too, with the addresses its peering gives
 [draw.io](https://www.drawio.com) file where every network and subnet is a shape you can move.
 
 **Can this reach that?** follows traffic from a machine, subnet, address or the internet to another, on a port, through
-security groups, routes and peerings, and back again.
+security groups, routes, peerings and firewalls, and back again.
 
-![A payroll machine to a web server: can't tell, because it goes through a firewall, and replies may have no way back](docs/reach.webp)
+![A partner's machine to a reports server: yes, step by step through a Palo Alto firewall, which was asked and agrees](docs/reach.webp)
 
 The answer is yes, no or can't tell. **Can't tell** means part of the way can't be seen: a firewall whose rules RuneCloud
-doesn't read, a route table you have no access to, or the far side of a gateway. RuneCloud never turns that into a yes. It
-doesn't check firewalls inside a machine, or whether anything is listening. IPv6, Azure Firewall's own rules, how a Virtual
-WAN hub routes, and rules from Azure Virtual Network Manager aren't checked yet.
+doesn't have, a route table you have no access to, or the far side of a gateway. RuneCloud never turns that into a yes. It
+doesn't check firewalls inside a machine, or whether anything is listening. IPv6, how a Virtual WAN hub routes, and rules
+from Azure Virtual Network Manager aren't checked yet.
+
+**Firewalls** shows what the firewalls on your routes let through.
+
+![An Azure Firewall with 7 rules, an address RuneCloud has no rules for, and a Palo Alto with its rules listed](docs/firewalls.webp)
+
+- **Azure Firewall** rules are read with everything else: the policy, the one above it, and older rules kept on the firewall
+  itself. If you can't see all of them, it says so and answers can't tell.
+- **Palo Alto** isn't Azure's, so RuneCloud has to be given its rules. Open a configuration file saved from the firewall, or
+  connect to it with its management address and an API key. A firewall run by Panorama leaves Panorama's rules out of its
+  own file, so connect to that one.
+
+RuneCloud only reads a firewall. Use the key of an administrator who can only read. The key is sent only to the address you
+give, only if Windows trusts its certificate, and it's gone when RuneCloud closes unless you choose to keep it. Users and
+passwords in the configuration are left out. After an answer, **Ask** has the firewall say which rule it would use.
+
+Rules that go by name, application or who's signed in can't be settled from addresses alone, so those answer can't tell.
+Cloud NGFW, Palo Alto's service inside Azure, isn't read yet.
 
 **Addresses** lists every range in use and finds free ones of the size you need. It only knows what Azure knows, so check
 with whoever runs your addresses first.
 
-The **as-built document** is the sixth report: the picture, every network, subnet, joining, route and rule, as Word or a web
+The **as-built document** is the sixth report: the picture, every network, subnet, joining, route, firewall and rule, as Word or a web
 page.
 
 ## Watch
@@ -290,7 +307,7 @@ prints. RuneCloud sends nothing to anyone.
 | **Audit pack** | Auditors and security | Changes RuneCloud carried out and who approved them, changes made by hand, what's open to the internet, secrets that end, machines without a backup, and the audit log |
 | **Change record** | The change board, afterwards | What was approved, what happened to each thing, and what the check afterwards found |
 | **Move readiness** | The people whose things move | Whether it would work, what to do first, and who to tell |
-| **Network as-built** | Whoever looks after the network next | The map, and every network, subnet, route and rule |
+| **Network as-built** | Whoever looks after the network next | The map, and every network, subnet, route, firewall and rule |
 
 Every report about Azure ends with **what it doesn't show**: each place RuneCloud couldn't read, and whether someone has
 looked into it. If costs or backups couldn't be read, it says that, and not that there are none. The audit pack isn't a
@@ -377,7 +394,7 @@ Neither holds sign-ins, keys, secret values, what's in a file, or what was said 
 
 ## What it leaves on the PC
 
-The last inventory, a snapshot of each day, the owners you set, changes you've planned and run, costs and repos read, your settings, the blind spots you know about, an AI key if you gave one, what Watch has mentioned, and the change log, in `%APPDATA%\Rune Systems\RuneCloud`, locked to your
+The last inventory, a snapshot of each day, the owners you set, changes you've planned and run, costs and repos read, your settings, the blind spots you know about, an AI key if you gave one, the rules of firewalls you've added and any key you chose to keep, what Watch has mentioned, and the change log, in `%APPDATA%\Rune Systems\RuneCloud`, locked to your
 Windows account. Sign-ins stay with the Azure CLI and the GitHub CLI. It asks key vaults for names and dates, never values. Turning Watch on adds a Start menu shortcut, because Windows only shows notifications from programs that have one.
 
 Free and open source under the GPL v3.

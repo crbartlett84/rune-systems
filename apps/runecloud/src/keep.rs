@@ -25,6 +25,8 @@ pub fn log() -> Result<crate::watch::Log, String> { Ok(load("watch.dat")?.unwrap
 pub fn changes() -> Result<Vec<crate::tasks::Entry>, String> { Ok(load("changes.dat")?.unwrap_or_default()) } pub fn keep_changes(l: &Vec<crate::tasks::Entry>) -> Result<(), String> { save("changes.dat", l) }
 /// Changes to run, and what's needed to plan each one again.
 pub fn jobs() -> Result<Vec<crate::exec::Job>, String> { Ok(load("runs.dat")?.unwrap_or_default()) } pub fn keep_jobs(l: &Vec<crate::exec::Job>) -> Result<(), String> { save("runs.dat", l) }
+/// Firewalls whose rules were given to RuneCloud. A key is only written if someone chose to keep it.
+pub fn firewalls() -> Result<Vec<crate::palo::Held>, String> { Ok(load("firewalls.dat")?.unwrap_or_default()) } pub fn keep_firewalls(l: &[crate::palo::Held]) -> Result<(), String> { save("firewalls.dat", &l.iter().map(crate::palo::Held::to_keep).collect::<Vec<_>>()) }
 fn pack_name(id: &str) -> String { format!("run-{}.dat", id.chars().filter(|c| c.is_ascii_alphanumeric()).collect::<String>()) }
 pub fn pack(id: &str) -> Result<crate::exec::Pack, String> { load(&pack_name(id))?.ok_or("The code this was planned from isn't here any more. Plan it again.".into()) } pub fn keep_pack(id: &str, p: &crate::exec::Pack) -> Result<(), String> { save(&pack_name(id), p) } pub fn drop_pack(id: &str) { if let Some(p) = place() { std::fs::remove_file(p.join(pack_name(id))).ok(); } }
 /// What a company has set for everyone, by Group Policy. Only an administrator can write there, and it can only make RuneCloud stricter.

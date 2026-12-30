@@ -11,16 +11,17 @@ impl Reporting {
 }
 fn local() -> jiff::civil::Date { jiff::Timestamp::now().to_zoned_datetime(jiff::tz::TimeZone::system()).date() }
 
+impl Reporting { pub(super) fn is(&self, k: Kind) -> bool { self.kind == k && self.paper.is_some() } }
 impl RuneCloud {
     fn check_opening(&mut self, cx: &mut Context<Self>) { let t = self.reporting.say.read(cx).value().to_string(); self.reporting.odd = match &self.reporting.paper { Some(Ok(p)) if !t.trim().is_empty() => report::strange(&t, p), _ => vec![] }; }
     /// Makes the report again from what's known now.
     pub(super) fn report(&mut self, w: &mut Window, cx: &mut Context<Self>) {
         let ran: Vec<String> = self.running.jobs.iter().filter(|j| j.outcome.is_some()).map(|j| j.id.clone()).collect(); let cur = self.currency(); let r = &mut self.reporting; if r.job.as_ref().is_none_or(|j| !ran.contains(j)) { r.job = ran.first().cloned(); } if r.kind == Kind::Month && r.span == Span::Quarter { r.span = Span::This; } r.run += 1; let (run, kind, span, job) = (r.run, r.kind, r.span, r.job.clone());
-        let (v, said, known, drift, jobs) = (self.inv.clone(), self.keep.owners.clone(), self.keep.known.clone(), self.drift.clone(), self.running.jobs.clone()); let days: Vec<snaps::Day> = self.history.days.iter().filter(|d| d.tenant == v.tenant).cloned().collect(); cx.notify();
+        let (v, said, known, drift, jobs) = (self.inv.clone(), self.keep.owners.clone(), self.keep.known.clone(), self.drift.clone(), self.running.jobs.clone()); let palos = self.palos(); let days: Vec<snaps::Day> = self.history.days.iter().filter(|d| d.tenant == v.tenant).cloned().collect(); cx.notify();
         cx.spawn_in(w, async move |this, cx| { let p = cx.background_executor().spawn(async move {
             let today = local(); let log = if kind == Kind::Audit { cloud::logs::all() } else { (vec![], Ok(())) }; let (a, b) = span.dates(today); let (a, b) = (a.to_string(), b.to_string());
             let diff = if kind != Kind::Month || v.at == 0 { None } else { let old = days.iter().filter(|d| d.day >= a && d.day <= b).min_by(|x, y| x.day.cmp(&y.day)); let new = if span == Span::This { Some(snaps::take(&v, snaps::today(), 0)) } else { days.iter().filter(|d| d.day >= a && d.day <= b).max_by(|x, y| x.day.cmp(&y.day)).and_then(|d| keep::day(d).ok()) }; match (old.filter(|o| new.as_ref().is_some_and(|n| n.day.day != o.day)).and_then(|o| keep::day(o).ok()), new) { (Some(o), Some(n)) => Some(snaps::compare(&o, &n, &v.changes)), _ => None } };
-            report::build(kind, &From { v: &v, said: &said, known: &known, drift: &drift, job: job.as_ref().and_then(|i| jobs.iter().find(|j| j.id == *i)), jobs: &jobs, log: &log, diff: diff.as_ref(), cur: &cur, span, today, now: secs() }).map(Arc::new)
+            report::build(kind, &From { v: &v, said: &said, known: &known, drift: &drift, job: job.as_ref().and_then(|i| jobs.iter().find(|j| j.id == *i)), jobs: &jobs, log: &log, diff: diff.as_ref(), cur: &cur, span, today, now: secs(), palos: &palos }).map(Arc::new)
         }).await; this.update(cx, |a, cx| { if a.reporting.run == run { a.reporting.paper = Some(p); a.check_opening(cx); cx.notify(); } }).ok(); }).detach();
     }
     pub(super) fn open_report(&mut self, k: Kind, w: &mut Window, cx: &mut Context<Self>) { let s = self.reporting.span; self.pick_report(k, s, None, w, cx); self.go(Page::Reports, w, cx); }

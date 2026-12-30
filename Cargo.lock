@@ -7095,7 +7095,7 @@ dependencies = [
 
 [[package]]
 name = "runecloud"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "alacritty_terminal",
  "embed-resource",
@@ -7104,6 +7104,7 @@ dependencies = [
  "jiff 1.1.1",
  "raw-window-handle",
  "resvg",
+ "roxmltree",
  "rune-ui",
  "serde",
  "serde_json",

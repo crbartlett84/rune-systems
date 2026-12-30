@@ -11,6 +11,7 @@ pub mod inventory;
 pub mod logs;
 pub mod moves;
 pub mod owners;
+pub mod palo;
 pub mod paper;
 pub mod plan;
 pub mod price;
