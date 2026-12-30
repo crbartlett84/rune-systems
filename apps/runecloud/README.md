@@ -411,11 +411,37 @@ The regions that are paired come from Microsoft's list.
 
 What can move comes from [Azure resource types for move operations](https://learn.microsoft.com/azure/azure-resource-manager/management/move-support-resources) by Microsoft, used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and turned into a list.
 
+## Migrate
+
+![34 of Contoso's VMware machines, what they'd cost in Azure, and what's in the way of them](docs/migrate.webp)
+
+Ctrl+Shift+M. Plans a move from VMware to Azure. Open an RVTools export
+(`.xlsx`) and RuneCloud says:
+
+- **What's in the way.** Shared and raw disks, 32-bit and unsupported systems, disks that are too big, USB keys, names Azure
+  won't take, and more, each with what to do about it. It goes by
+  [Microsoft's limits](https://learn.microsoft.com/azure/migrate/migrate-support-matrix-vmware-migration) for migrating
+  without agents, and by when each system's maker stops supporting it.
+- **The size and the price.** The smallest Azure size with as many cores and as much memory as now, and the public price for
+  the region you pick, with or without your own Windows licences.
+- **A first go at the order.** Small, simple groups first, with machines whose names start alike kept together, and how long
+  each wave takes to copy. Move machines between waves, or leave them out. Domain controllers get no wave, because it's
+  better to make new ones in Azure.
+
+A newer export of the same machines keeps what you decided. For other hypervisors, a CSV works too: it needs a name, cores and
+memory, and does better with an operating system and disk size.
+
+**What it can't know from a file:** which machines depend on each other, how busy they really are (so nothing is made smaller),
+and what's inside them, like BitLocker or dynamic disks. Prices leave out backups, traffic, networks and any discount you have.
+
+The file is read on your PC. Only sizes, disks and the region go out, to Azure's public price list. The plan is locked to your
+Windows account, and **Delete this plan** removes it. Nothing is contacted in VMware, and nothing is moved.
+
 ## Reports
 
 ![The monthly summary: what it cost, where the month is heading, and what needs attention, with an opening written above it](docs/report.webp)
 
-Ctrl+E. Eight reports, each written for the person who'll read it. Save one as Word, or as a web page that opens offline and
+Ctrl+E. Nine reports, each written for the person who'll read it. Save one as Word, or as a web page that opens offline and
 prints. RuneCloud sends nothing to anyone.
 
 | Report | For | What's in it |
@@ -427,6 +453,7 @@ prints. RuneCloud sends nothing to anyone.
 | **Move readiness** | The people whose things move | Whether it would work, what to do first, and who to tell |
 | **Access review** | Whoever approves access, and auditors | What stands out, and everyone's access with room to decide and sign |
 | **Recovery check** | Whoever plans for an outage | For each region, what has a copy elsewhere, what doesn't, and what would have to be built again |
+| **Migration plan** | Whoever decides on a move from VMware | What's in the way, the order, and the Azure size and price of every machine |
 | **Network as-built** | Whoever looks after the network next | The map, and every network, subnet, route, firewall and rule |
 
 Every report about Azure ends with **what it doesn't show**: each place RuneCloud couldn't read, and whether someone has

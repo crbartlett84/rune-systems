@@ -14,10 +14,13 @@ pub const PRICES: &str = "https://prices.azure.com"; const HOURS: f64 = 730.;
 
 fn s<'a>(v: &'a Value, k: &str) -> &'a str { v[k].as_str().unwrap_or("") }
 fn part(what: &str, service: &'static str) -> Part { Part { what: what.into(), service, region: None, skus: vec![], meter: None, product: Product::Any, times: 1. } }
+const TIERS: [(f64, i32); 14] = [(4., 1), (8., 2), (16., 3), (32., 4), (64., 6), (128., 10), (256., 15), (512., 20), (1024., 30), (2048., 40), (4096., 50), (8192., 60), (16384., 70), (32767., 80)];
+/// The GB a disk this big is charged for.
+pub fn tier(gb: f64) -> Option<f64> { TIERS.iter().find(|x| gb <= x.0).map(|x| x.0) }
 /// The size a disk is charged as. Azure rounds up.
 fn disk(kind: &str, gb: f64, region: &str) -> Option<Part> {
     let (k, z) = kind.split_once('_')?; let (l, name) = match k { "Premium" => ("P", "Premium SSD Managed Disks"), "StandardSSD" => ("E", "Standard SSD Managed Disks"), "Standard" => ("S", "Standard HDD Managed Disks"), _ => return None }; if !["LRS", "ZRS"].contains(&z) { return None; }
-    let n = [(4., 1), (8., 2), (16., 3), (32., 4), (64., 6), (128., 10), (256., 15), (512., 20), (1024., 30), (2048., 40), (4096., 50), (8192., 60), (16384., 70), (32767., 80)].into_iter().find(|x| gb <= x.0 && (l != "S" || x.1 >= 4))?.1; let sku = format!("{l}{n} {z}"); Some(Part { region: Some(region.into()), skus: vec![sku.clone()], meter: Some(format!("{sku} Disk")), product: Product::Is(name.into()), ..part(&format!("a {gb:.0} GB disk"), "Storage") })
+    let n = TIERS.into_iter().find(|x| gb <= x.0 && (l != "S" || x.1 >= 4))?.1; let sku = format!("{l}{n} {z}"); Some(Part { region: Some(region.into()), skus: vec![sku.clone()], meter: Some(format!("{sku} Disk")), product: Product::Is(name.into()), ..part(&format!("a {gb:.0} GB disk"), "Storage") })
 }
 /// `v` is one side of a change, `u` marks what isn't known until the apply.
 pub fn need(kind: &str, v: &Value, u: &Value) -> Need {
@@ -76,6 +79,9 @@ impl Prices {
         let fits: Vec<&Value> = v.iter().filter(ok).collect(); let there = |r: &str| fits.iter().filter(|i| s(i, "armRegionName") == r).map(|i| i["retailPrice"].as_f64().unwrap_or(0.) * per(i).unwrap_or(0.)).collect::<Vec<_>>(); let mut n = p.region.as_deref().map_or(vec![], there); if n.is_empty() { n = there("Global"); } n.sort_by(f64::total_cmp); n.dedup();
         match n[..] { [x] => Ok(x * p.times), [] => Err(format!("Azure's price list has nothing for {}{}.", p.what, p.region.as_ref().map_or(String::new(), |r| format!(" in {r}")))), _ => Err(format!("Azure's price list has more than one price for {}, so RuneCloud didn't pick.", p.what)) }
     }
+    /// A machine that runs all month.
+    pub fn machine(&self, size: &str, windows: bool, region: &str, cur: &str) -> Result<f64, String> { self.part(&Part { region: Some(region.into()), skus: vec![size.into()], product: Product::Windows(windows), ..part(size, "Virtual Machines") }, cur) }
+    pub fn disk(&self, kind: &str, gb: f64, region: &str, cur: &str) -> Result<f64, String> { self.part(&disk(kind, gb, region).ok_or(format!("RuneCloud can't price {kind} disks of {gb:.0} GB."))?, cur) }
     /// The price a month, or why there isn't one.
     fn side(&self, n: &Need, cur: &str) -> Side { match n { Need::Nothing | Need::Free => Side::Cost(0., String::new(), ""), Need::Use => Side::Use, Need::Unknown(w) => Side::No(w.clone()), Need::Parts(p, note) => { let mut t = 0.; for x in p { match self.part(x, cur) { Ok(n) => t += n, Err(e) => return Side::No(e) } } let w = p.iter().map(|x| x.what.as_str()).collect::<Vec<_>>().join(" and "); Side::Cost(t, w, note) } } }
     pub fn bill(&self, p: &Plan, cur: &str) -> Bill {

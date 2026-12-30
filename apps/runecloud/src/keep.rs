@@ -23,6 +23,8 @@ pub fn inventory() -> Result<Option<Inventory>, String> { load("inventory.dat") 
 /// What Watch has noticed and already said.
 pub fn log() -> Result<crate::watch::Log, String> { Ok(load("watch.dat")?.unwrap_or_default()) } pub fn keep_log(l: &crate::watch::Log) -> Result<(), String> { save("watch.dat", l) }
 pub fn changes() -> Result<Vec<crate::tasks::Entry>, String> { Ok(load("changes.dat")?.unwrap_or_default()) } pub fn keep_changes(l: &Vec<crate::tasks::Entry>) -> Result<(), String> { save("changes.dat", l) }
+/// The migration being planned.
+pub fn trip() -> Result<Option<crate::migrate::Plan>, String> { Ok(load("migrate.dat")?.flatten()) } pub fn keep_trip(l: &Option<crate::migrate::Plan>) -> Result<(), String> { save("migrate.dat", l) }
 /// Who was asked about something unused, and what they said.
 pub fn asks() -> Result<Vec<crate::tidy::Ask>, String> { Ok(load("tidy.dat")?.unwrap_or_default()) } pub fn keep_asks(l: &Vec<crate::tidy::Ask>) -> Result<(), String> { save("tidy.dat", l) }
 /// Changes to run, and what's needed to plan each one again.
