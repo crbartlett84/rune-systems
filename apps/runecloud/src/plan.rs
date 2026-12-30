@@ -2,7 +2,7 @@
 use crate::{price::{Bill, Need, need}, tools::{self, Kind}};
 use crate::rules::{Block, Rules, fits, ports_ok};
 use serde_json::Value;
-use std::{fmt::Write as _, path::Path};
+use std::{collections::HashMap, fmt::Write as _, path::Path};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)] pub enum Act { Destroy, Replace, Forget, Unknown, Change, Create, Import, Move, Read }
 impl Act { pub fn word(self) -> &'static str { match self { Act::Destroy => "Destroyed", Act::Replace => "Replaced", Act::Forget => "Let go", Act::Unknown => "Unknown", Act::Change => "Changed", Act::Create => "Created", Act::Import => "Imported", Act::Move => "Moved", Act::Read => "Looked up" } } }
@@ -84,12 +84,23 @@ fn cover(p: &mut Plan, secret: &[String]) {
     for i in p.items.iter_mut().chain(&mut p.drift) { hide(&mut i.name); hide(&mut i.address); for l in &mut i.lines { let bad = l.path.rsplit(", ").next().is_some_and(secretive); for v in [&mut l.was, &mut l.now].into_iter().flatten() { if bad && v != LATER && v != "true" && v != "false" { *v = HIDDEN.into(); } else { hide(v); } } } } for f in &mut p.flags { hide(&mut f.text); hide(&mut f.address); }
 }
 
-fn item(r: &Value) -> Item {
+/// An address without the numbers and names in brackets.
+fn bare(a: &str) -> String { let mut deep = 0; a.chars().filter(|c| { if *c == '[' { deep += 1; } let keep = deep == 0; if *c == ']' { deep -= 1; } keep }).collect() }
+/// Where each database server is, because a database only names its server. By the server's name, and by the address of what refers to it.
+fn homes(v: &Value) -> HashMap<String, String> {
+    const S: &str = "azurerm_mssql_server"; let mut m: HashMap<String, String> = HashMap::new(); /* Two in different places under one name say nothing. */ let mut keep = |k: String, p: &str| { let e = m.entry(k).or_insert_with(|| p.into()); if e.to_lowercase().replace(' ', "") != p.to_lowercase().replace(' ', "") { e.clear(); } }; let mut put = |addr: &str, name: &str, place: &str| if !place.is_empty() { if !name.is_empty() { keep(format!("name {}", name.to_lowercase()), place); } keep(bare(addr), place); };
+    fn known(v: &Value, put: &mut dyn FnMut(&str, &str, &str)) { for r in v["resources"].as_array().into_iter().flatten().filter(|r| r["type"] == S) { put(s(&r["address"]), s(&r["values"]["name"]), s(&r["values"]["location"])); } for c in v["child_modules"].as_array().into_iter().flatten() { known(c, put); } }
+    known(&v["prior_state"]["values"]["root_module"], &mut put); for r in v["resource_changes"].as_array().into_iter().flatten().filter(|r| r["type"] == S) { let c = &r["change"]; let x = if c["after"].is_object() { &c["after"] } else { &c["before"] }; put(s(&r["address"]), s(&x["name"]), s(&x["location"])); }
+    // For a server that isn't there yet, the code says which one is meant.
+    fn code(v: &Value, at: &str, out: &mut Vec<(String, String)>) { for r in v["resources"].as_array().into_iter().flatten().filter(|r| r["type"] == "azurerm_mssql_database") { if let Some(x) = r["expressions"]["server_id"]["references"].as_array().into_iter().flatten().filter_map(Value::as_str).find(|x| x.starts_with(S) && x.split('.').count() == 2) { out.push((format!("{at}{}", s(&r["address"])), format!("{at}{x}"))); } } for (n, c) in v["module_calls"].as_object().into_iter().flatten() { code(&c["module"], &format!("{at}module.{n}."), out); } }
+    let mut l = vec![]; code(&v["configuration"]["root_module"], "", &mut l); for (db, server) in l { if let Some(p) = m.get(&bare(&server)).cloned() { m.insert(db, p); } } m
+}
+fn item(r: &Value, homes: &HashMap<String, String>) -> Item {
     let c = &r["change"]; let a: Vec<&str> = c["actions"].as_array().into_iter().flatten().map(s).collect(); let from = r["previous_address"].as_str().filter(|p| *p != s(&r["address"])).map(String::from);
     let act = match a.as_slice() { ["delete"] => Act::Destroy, ["delete", "create"] | ["create", "delete"] => Act::Replace, ["create"] => Act::Create, ["update"] => Act::Change, ["read"] => Act::Read, ["forget"] => Act::Forget, ["no-op"] if !c["importing"].is_null() => Act::Import, ["no-op"] if from.is_some() => Act::Move, ["no-op"] => Act::Read, _ => Act::Unknown };
     let kind = s(&r["type"]).to_string(); let l = if act == Act::Destroy || act == Act::Forget { vec![] } else { lines(c) }; let noise = act == Act::Change && !l.is_empty() && l.iter().all(|l| l.path == "tags" || l.path == "tags_all" || l.path.starts_with("tags, ") || l.path.starts_with("tags_all, "));
     let why = match s(&r["action_reason"]) { "replace_because_tainted" => "Terraform marked it as broken", "replace_because_cannot_update" => "This setting can't be changed in place", "replace_by_request" => "Someone asked for it to be replaced", "delete_because_no_resource_config" => "It's no longer in the code", "delete_because_no_module" => "Its module is no longer in the code", "delete_because_wrong_repetition" => "The code now makes it a different way (count or for_each)", "delete_because_count_index" => "The count went down", "delete_because_each_key" => "Its key is no longer in for_each", _ => "" };
-    let (k, azapi) = (plain_kind(r), kind.starts_with("azapi_")); let side = |v: &Value, u: &Value| match need(&k, v, u) { Need::Parts(..) if azapi => need("azapi_resource", v, u), n => n }; let needs = (side(&c["before"], &Value::Null), side(&c["after"], &c["after_unknown"]));
+    let (k, azapi) = (plain_kind(r), kind.starts_with("azapi_")); let side = |v: &Value, u: &Value| { let mut with = None; if k == "azurerm_mssql_database" && v.is_object() { let id = s(&v["server_id"]); let addr = bare(s(&r["address"])); if let Some(p) = homes.get(&format!("name {}", id.rsplit('/').next().unwrap_or("").to_lowercase())).filter(|_| !id.is_empty()).or_else(|| homes.get(&addr)) { let mut x = v.clone(); x[crate::price::HOME] = p.as_str().into(); with = Some(x); } } let v = with.as_ref().unwrap_or(v); match need(&k, v, u) { Need::Parts(..) if azapi => need("azapi_resource", v, u), n => n } }; let needs = (side(&c["before"], &Value::Null), side(&c["after"], &c["after_unknown"]));
     let name = [&c["after"]["name"], &c["before"]["name"]].into_iter().find_map(Value::as_str).unwrap_or(s(&r["name"])).to_string(); let mut why = why.to_string(); if r["deposed"].is_string() { why = "An old copy left from an earlier replace".into(); }
     Item { act, address: s(&r["address"]).into(), from, kind, name, why, lines: l, noise, made_first: a.first() == Some(&"create"), needs }
 }
@@ -106,12 +117,12 @@ pub fn read(v: &Value, rules: &Rules, ranges: &[(String, String)]) -> Result<Pla
     let mut p = Plan { version: s(&v["terraform_version"]).into(), at: s(&v["timestamp"]).into(), rules: rules.name.clone(), ..Default::default() }; let mut fl: Vec<Flag> = vec![]; let mut flag = |level, a: &str, text: String| { let f = Flag { level, address: a.into(), text }; if !fl.contains(&f) { fl.push(f) } };
     if v["errored"] == true { flag(Level::Stop, "", "Planning failed partway, so this plan is not the whole story.".into()); } if v["complete"] == false { flag(Level::Look, "", "Terraform says this plan isn't complete. It'll need another plan and apply afterwards.".into()); }
     if let Some(n) = v["deferred_changes"].as_array().map(Vec::len).filter(|n| *n > 0) { flag(Level::Unsure, "", format!("{n} more {} put off until later and couldn't be checked.", if n == 1 { "change was" } else { "changes were" })); }
-    let mut nets: Vec<(String, Block)> = vec![];
+    let homes = homes(&v); let mut nets: Vec<(String, Block)> = vec![];
     for r in v["resource_changes"].as_array().into_iter().flatten() {
         let quiet = r["change"]["actions"] == serde_json::json!(["no-op"]) && r["change"]["importing"].is_null() && r["previous_address"].is_null(); if quiet { p.same += 1; }
-        if s(&r["mode"]) == "data" && !matches!(item(r).act, Act::Unknown) { continue; } let i = item(r); check(r, &i, quiet, rules, ranges, &mut nets, &mut flag); if !quiet { p.items.push(i); }
+        if s(&r["mode"]) == "data" && !matches!(item(r, &homes).act, Act::Unknown) { continue; } let i = item(r, &homes); check(r, &i, quiet, rules, ranges, &mut nets, &mut flag); if !quiet { p.items.push(i); }
     }
-    p.drift = v["resource_drift"].as_array().into_iter().flatten().map(item).filter(|i| i.act != Act::Read).collect(); for d in &p.drift { flag(Level::Look, &d.address, if d.act == Act::Destroy { "It was deleted outside Terraform.".into() } else { format!("Someone changed it outside Terraform: {}.", names(&d.lines)) }); }
+    p.drift = v["resource_drift"].as_array().into_iter().flatten().map(|r| item(r, &homes)).filter(|i| i.act != Act::Read).collect(); for d in &p.drift { flag(Level::Look, &d.address, if d.act == Act::Destroy { "It was deleted outside Terraform.".into() } else { format!("Someone changed it outside Terraform: {}.", names(&d.lines)) }); }
     for c in v["checks"].as_array().into_iter().flatten() { let a = s(&c["address"]["to_display"]); let m: Vec<&str> = c["instances"].as_array().into_iter().flatten().flat_map(|i| i["problems"].as_array().into_iter().flatten()).map(|m| s(&m["message"])).collect(); match s(&c["status"]) { "fail" | "error" => flag(Level::Stop, a, format!("One of your own checks failed. {}", m.join(" "))), "unknown" => flag(Level::Unsure, a, "One of your own checks can't be answered until after the apply.".into()), _ => {} } }
     for (k, c) in v["output_changes"].as_object().into_iter().flatten() { let a = &c["actions"]; if *a != serde_json::json!(["no-op"]) { p.outputs.push((k.clone(), match s(&a[0]) { "create" => "New", "delete" => "Gone", _ => "Changed" }.into())); } }
     fl.sort_by(|a, b| (a.level, &a.address).cmp(&(b.level, &b.address))); p.flags = fl; p.items.sort_by(|a, b| (a.noise, a.act, &a.address).cmp(&(b.noise, b.act, &b.address)));

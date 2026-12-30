@@ -6,6 +6,9 @@ use crate::{azure, costs::cash, plan::{Act, Plan}};
 use serde_json::Value;
 use std::{collections::HashMap, sync::Mutex};
 
+#[path = "sql.rs"] mod sql;
+/// Where a plan's reader leaves the region of a database's server, which the database itself doesn't say.
+pub const HOME: &str = "runecloud_home";
 pub const PRICES: &str = "https://prices.azure.com"; const HOURS: f64 = 730.;
 #[derive(Debug, Clone, PartialEq)] pub struct Part { pub what: String, service: &'static str, region: Option<String>, skus: Vec<String>, meter: Option<String>, product: Product, times: f64 }
 #[derive(Debug, Clone, PartialEq)] enum Product { Any, Is(String), Windows(bool), Linux(bool) }
@@ -25,6 +28,7 @@ fn disk(kind: &str, gb: f64, region: &str) -> Option<Part> {
 /// `v` is one side of a change, `u` marks what isn't known until the apply.
 pub fn need(kind: &str, v: &Value, u: &Value) -> Need {
     if v.is_null() { return Need::Nothing; } let region = s(v, "location").to_lowercase().replace(' ', ""); let later = |ks: &[&str]| ks.iter().find(|k| u[**k] == true || u[**k].as_array().is_some_and(|a| a.iter().any(|x| *x == true))).map(|k| Need::Unknown(format!("Its {} isn't known until after the apply.", k.trim_end_matches("_gb").replace('_', " ")))); let at = |p: Part| Part { region: Some(region.clone()), ..p }; let one = |p: Part, note| Need::Parts(vec![p], note);
+    if let Some(n) = sql::need(kind, v, u) { return n; }
     match kind {
         "azurerm_linux_virtual_machine" | "azurerm_windows_virtual_machine" => {
             if let Some(n) = later(&["size", "location"]) { return n; } if s(v, "priority") == "Spot" { return Need::Unknown("Spot prices move, so there's no fixed one.".into()); } let win = kind.contains("windows") && !s(v, "license_type").starts_with("Windows_"); let size = s(v, "size"); if size.is_empty() { return Need::Unknown("The plan doesn't say its size.".into()); }
@@ -100,7 +104,7 @@ impl Prices {
     }
     pub fn disk(&self, kind: &str, gb: f64, region: &str, cur: &str) -> Result<f64, String> { self.part(&disk(kind, gb, region).ok_or(format!("RuneCloud can't price {kind} disks of {gb:.0} GB."))?, cur) }
     /// The price a month, or why there isn't one.
-    fn side(&self, n: &Need, cur: &str) -> Side { match n { Need::Nothing | Need::Free => Side::Cost(0., String::new(), ""), Need::Use => Side::Use, Need::Unknown(w) => Side::No(w.clone()), Need::Parts(p, note) => { let mut t = 0.; for x in p { match self.part(x, cur) { Ok(n) => t += n, Err(e) => return Side::No(e) } } let w = p.iter().map(|x| x.what.as_str()).collect::<Vec<_>>().join(" and "); Side::Cost(t, w, note) } } }
+    fn side(&self, n: &Need, cur: &str) -> Side { match n { Need::Nothing | Need::Free => Side::Cost(0., String::new(), ""), Need::Use => Side::Use, Need::Unknown(w) => Side::No(w.clone()), Need::Parts(p, note) => { let mut t = 0.; for x in p { match self.part(x, cur) { Ok(n) => t += n, Err(e) => return Side::No(e) } } let l: Vec<&str> = p.iter().map(|x| x.what.as_str()).collect(); let w = match &l[..] { [a @ .., b] if a.len() > 1 => format!("{} and {b}", a.join(", ")), _ => l.join(" and ") }; Side::Cost(t, w, note) } } }
     pub fn bill(&self, p: &Plan, cur: &str) -> Bill {
         let mut b = Bill { cur: cur.into(), ..Default::default() };
         for i in &p.items {
@@ -118,5 +122,5 @@ fn stored(sku: &str, region: &str) -> String { format!("serviceName eq 'Storage'
 pub fn none_such(e: &str) -> bool { e.starts_with("Azure's price list has no ") }
 enum Side { Cost(f64, String, &'static str), Use, No(String) }
 /// How many of these a month has. None if it isn't charged by time.
-fn per(i: &Value) -> Option<f64> { match s(i, "unitOfMeasure") { "1 Hour" | "1/Hour" => Some(HOURS), "1/Day" | "1 Day" => Some(HOURS / 24.), "1/Month" | "1 Month" => Some(1.), _ => None } }
+fn per(i: &Value) -> Option<f64> { match s(i, "unitOfMeasure") { "1 Hour" | "1/Hour" => Some(HOURS), "1/Day" | "1 Day" => Some(HOURS / 24.), "1/Month" | "1 Month" => Some(1.), /* Only storage that's charged for as much as it may hold gets this far. */ "1 GB/Month" if s(i, "serviceName").starts_with("SQL ") && s(i, "meterName").ends_with("Data Stored") => Some(1.), _ => None } }
 fn coded(s: &str) -> String { s.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect() }

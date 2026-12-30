@@ -323,9 +323,14 @@ Open a saved plan, or drop one on the window. `terraform plan -out=plan.tfplan` 
 
 You get what's destroyed or replaced first, with the setting that forces it, then everything else. Changes that only touch
 tags are folded away. **Copy the change record** gives you text for a ticket. It also says what the plan does to the monthly bill, from Azure's public price list. That covers virtual machines, disks,
-public addresses, app service plans, firewalls, Bastion, NAT, VPN and application gateways, load balancers and private
-endpoints. Anything charged by use, or that it has no price for, is named rather than left out. Only sizes and regions are
+public addresses, app service plans, firewalls, Bastion, NAT, VPN and application gateways, load balancers, private
+endpoints, and Azure SQL databases, elastic pools and managed instances. Anything charged by use, or that it has no price for, is named rather than left out. Only sizes and regions are
 sent, without your sign-in.
+
+**Azure SQL** prices include SQL Server's licence unless the plan says you bring your own (`license_type = "BasePrice"`).
+Storage is priced for as much as the database may hold, plus the 30% Azure adds for its log. Hyperscale has no licence, and
+its storage isn't in the price because it's charged for what it fills. Serverless is charged by the second, so it's named and
+not priced. So is a database whose server's region isn't in the plan.
 
 Values Terraform marks as secret, and
 settings with names like password or key, are hidden everywhere.
