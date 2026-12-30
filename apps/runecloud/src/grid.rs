@@ -127,7 +127,7 @@ impl Grid {
 
 // Can this reach that?
 #[derive(Debug, Clone, Copy, PartialEq)] pub enum Addr { Block(Cidr), World }
-#[derive(Debug, Clone, PartialEq)] pub struct End { pub label: String, pub addr: Addr, pub at: Option<(usize, usize)>, nic: Option<usize>, public: Option<String> }
+#[derive(Debug, Clone, PartialEq)] pub struct End { pub label: String, pub addr: Addr, pub at: Option<(usize, usize)>, pub(crate) nic: Option<usize>, public: Option<String> }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)] pub enum Proto { Tcp, Udp, Icmp }
 impl Proto { pub fn name(self) -> &'static str { match self { Proto::Tcp => "TCP", Proto::Udp => "UDP", Proto::Icmp => "Ping" } } fn is(self, s: &str) -> bool { s == "*" || s.is_empty() || s.eq_ignore_ascii_case(match self { Proto::Tcp => "Tcp", Proto::Udp => "Udp", Proto::Icmp => "Icmp" }) } }
 #[derive(Debug, Clone, PartialEq)] pub struct Step { pub ok: Tri, pub name: String, pub why: String }

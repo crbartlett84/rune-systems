@@ -93,6 +93,31 @@ also need Reports Reader and an Entra P1 licence.
 It doesn't cover access inside databases, storage keys, Entra roles other than global administrator, or groups people can
 join through PIM.
 
+## Security
+
+![What to fix at Contoso, with four things first: an attack that may be going on, a way in to a key vault, and two machines the internet can reach](docs/security.webp)
+
+Ctrl+G. What Microsoft Defender for Cloud and Azure Advisor found, in the order that matters where you are. RuneCloud reads it
+after each inventory, and changes nothing.
+
+- **First:** an alert that may be an attack, a way in that Defender has traced, something serious the internet can
+  reach, or anything Defender itself calls a critical risk.
+- **Next:** serious, or open to the internet, but not both.
+- **When there's time:** the rest.
+
+Open one to see why it matters, how to fix it, and why each resource is where it is in the list. RuneCloud works out what the
+internet can reach from your networks and firewall rules, the same way **Can this reach that?** does. If it can't tell, it
+says so.
+
+**Advisor's other tips** are about reliability, speed and running things well. Its cost tips are left out, because Costs
+covers waste. Anything someone dismissed or put off in Azure is left out too.
+
+**What's protected** shows which Defender plans are on in each subscription. Defender only looks closely at what they cover,
+so a short list can mean nothing is wrong, or that nobody is looking. A subscription Defender says nothing about is a blind
+spot. Attack paths need the Defender CSPM plan.
+
+You need Reader or Security Reader. It doesn't cover Microsoft Sentinel, Defender XDR, or anything that isn't in Azure.
+
 ## Network
 
 ![Contoso's networks: a hub with a firewall and a gateway, six networks peered with it, one that can't be opened, and two offices, one of them cut off](docs/network.webp)
@@ -145,6 +170,7 @@ Turn it on and RuneCloud reads Azure every hour, every 4 hours or once a day, an
 - **Changes by hand** to something Terraform looks after, and things deleted that Terraform still has
 - **Open to the internet:** a port other than 80 or 443 open to anyone, a database, vault or cache that takes public connections, storage that allows public files
 - **Backups** of a virtual machine that failed, stopped or fell more than a week behind, and new machines with none
+- **Defender alerts** above low, and new ways in that Defender has traced
 - **New blind spots**, unless you've said you know about them
 - **Costs:** a budget at 90% or over, a month heading at least 25% above the last, or a day at least 60% above the week before
 - **Microsoft's notices**, checked every half hour
@@ -353,7 +379,7 @@ prints. RuneCloud sends nothing to anyone.
 |---|---|---|
 | **Monthly summary** | The people you report to | What it cost and where the month is heading, what needs attention and what to do about it, and what's different since the month began |
 | **Savings** | Whoever pays, and each owner | What nothing seems to use, by owner, and about what it costs a month |
-| **Audit pack** | Auditors and security | Changes RuneCloud carried out and who approved them, changes made by hand, what's open to the internet, secrets that end, machines without a backup, and the audit log |
+| **Audit pack** | Auditors and security | Changes RuneCloud carried out and who approved them, changes made by hand, what's open to the internet, what Defender found, secrets that end, machines without a backup, and the audit log |
 | **Change record** | The change board, afterwards | What was approved, what happened to each thing, and what the check afterwards found |
 | **Move readiness** | The people whose things move | Whether it would work, what to do first, and who to tell |
 | **Access review** | Whoever approves access, and auditors | What stands out, and everyone's access with room to decide and sign |

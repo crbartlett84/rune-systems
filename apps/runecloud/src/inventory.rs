@@ -12,7 +12,7 @@ use std::{collections::{BTreeMap, HashMap, HashSet}, sync::{Mutex, mpsc}, thread
 /// A role that could be switched on in PIM.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)] pub struct Role { pub name: String, pub scope: String, pub scope_name: String, pub on: bool, pub ends: Option<i64> }
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)] #[serde(default)]
-pub struct Inventory { pub costs: crate::costs::Costs, pub code: crate::drift::Code, pub health: crate::watch::Health, pub at: i64, pub who: String, pub tenant: String, pub tenant_name: String, pub subs: Vec<Sub>, pub groups: Vec<Thing>, pub things: Vec<Thing>, pub ends: Vec<Ends>, pub changes: Vec<Change>, pub roles: Vec<Role>, pub reads: Vec<Read>, /** What Azure Backup looks after. */ pub kept: Vec<crate::moves::Kept>, /** The move being worked out. */ pub moving: crate::moves::Moving, /** Who has access, once it's been read. */ pub access: crate::access::Access }
+pub struct Inventory { pub costs: crate::costs::Costs, pub code: crate::drift::Code, pub health: crate::watch::Health, pub at: i64, pub who: String, pub tenant: String, pub tenant_name: String, pub subs: Vec<Sub>, pub groups: Vec<Thing>, pub things: Vec<Thing>, pub ends: Vec<Ends>, pub changes: Vec<Change>, pub roles: Vec<Role>, pub reads: Vec<Read>, /** What Azure Backup looks after. */ pub kept: Vec<crate::moves::Kept>, /** The move being worked out. */ pub moving: crate::moves::Moving, /** Who has access, once it's been read. */ pub access: crate::access::Access, /** What Defender and Advisor found. */ pub safety: crate::safety::Safety }
 
 fn t(v: &Value) -> String { v.as_str().unwrap_or("").to_string() }
 fn when(v: &Value) -> Option<i64> { v.as_i64().or_else(|| v.as_str()?.parse::<jiff::Timestamp>().ok().map(|t| t.as_second())) }
@@ -101,7 +101,7 @@ fn unseen(l: &mut Ledger, v: &Inventory) {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)] pub struct Known { pub how: Option<How>, pub note: String, pub at: i64 }
 pub type Knowns = HashMap<String, Known>;
 impl Inventory {
-    pub fn gaps(&self) -> impl Iterator<Item = &Read> { self.reads.iter().filter(|r| r.how.is_some()).chain(self.costs.gaps()).chain(self.code.gaps()).chain(self.health.gaps()).chain(self.moving.gaps()).chain(self.access.gaps()) }
+    pub fn gaps(&self) -> impl Iterator<Item = &Read> { self.reads.iter().filter(|r| r.how.is_some()).chain(self.costs.gaps()).chain(self.code.gaps()).chain(self.health.gaps()).chain(self.moving.gaps()).chain(self.access.gaps()).chain(self.safety.gaps()) }
     /// Gaps about one place, for one reason, belong together: a vault whose secrets, keys and certificates are all refused.
     pub fn blind(&self) -> Vec<Vec<&Read>> { let (mut o, mut at): (Vec<Vec<&Read>>, HashMap<(&str, Option<How>), usize>) = Default::default(); for g in self.gaps() { let k = *at.entry((g.id.as_str(), g.how)).or_insert_with(|| { o.push(vec![]); o.len() - 1 }); o[k].push(g); } o }
     /// Vaults and Entra lists whose end dates aren't all known, so a list of what's ending can say it's not everything.
