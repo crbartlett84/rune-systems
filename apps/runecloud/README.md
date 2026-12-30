@@ -385,6 +385,28 @@ It doesn't take off locks, register services, undo peerings or give access again
 
 **Backups** lists every virtual machine and storage account, and whether Azure Backup looks after it. It can't see other backup products, or vaults you can't read.
 
+### Recovery
+
+![If canadacentral went down: what only Microsoft could switch over, what can be restored, and why](docs/recovery.webp)
+
+Pick a region to see what losing it would mean for each thing in it:
+
+| | |
+|---|---|
+| **No copy anywhere else** | Out of reach until the region is back |
+| **There's a copy, but it isn't yours to start** | Key vaults, and backups in a vault without cross-region restore. Microsoft decides when |
+| **Can't tell** | A setting couldn't be read, or RuneCloud doesn't know how that kind is copied |
+| **Can be restored somewhere else** | A backup or a copy in another region, that you can start yourself |
+| **Has a copy ready to take over** | Site Recovery, or a database that already runs elsewhere |
+| **Would have to be built again** | Networks, apps and other things that hold settings and not data, and how many of them are in Terraform |
+
+It goes by settings. A copy only helps if its network, names and sign-ins are ready there too, and only a test shows that. For
+machines in Site Recovery it says when they were last tested. It doesn't check object replication, failover groups, copies made
+by other products, or whether there'd be room in the other region, which **Room** can tell you. You need Reader on your vaults.
+The regions that are paired come from Microsoft's list.
+
+### Room
+
 **Room** compares a subscription's limits in a region with the machines you want there, and says which sizes you can't have.
 
 What can move comes from [Azure resource types for move operations](https://learn.microsoft.com/azure/azure-resource-manager/management/move-support-resources) by Microsoft, used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and turned into a list.
@@ -393,7 +415,7 @@ What can move comes from [Azure resource types for move operations](https://lear
 
 ![The monthly summary: what it cost, where the month is heading, and what needs attention, with an opening written above it](docs/report.webp)
 
-Ctrl+E. Seven reports, each written for the person who'll read it. Save one as Word, or as a web page that opens offline and
+Ctrl+E. Eight reports, each written for the person who'll read it. Save one as Word, or as a web page that opens offline and
 prints. RuneCloud sends nothing to anyone.
 
 | Report | For | What's in it |
@@ -404,6 +426,7 @@ prints. RuneCloud sends nothing to anyone.
 | **Change record** | The change board, afterwards | What was approved, what happened to each thing, and what the check afterwards found |
 | **Move readiness** | The people whose things move | Whether it would work, what to do first, and who to tell |
 | **Access review** | Whoever approves access, and auditors | What stands out, and everyone's access with room to decide and sign |
+| **Recovery check** | Whoever plans for an outage | For each region, what has a copy elsewhere, what doesn't, and what would have to be built again |
 | **Network as-built** | Whoever looks after the network next | The map, and every network, subnet, route, firewall and rule |
 
 Every report about Azure ends with **what it doesn't show**: each place RuneCloud couldn't read, and whether someone has
