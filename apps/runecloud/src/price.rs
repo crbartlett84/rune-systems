@@ -68,19 +68,36 @@ impl Prices {
     fn ask(&self, filter: &str, cur: &str) -> Result<Vec<Value>, String> {
         let k = format!("{cur} {filter}"); if let Some(r) = self.had.lock().unwrap().get(&k) { return r.clone(); }
         let r = (|| { let mut all = vec![]; let mut url = format!("{}/api/retail/prices?api-version=2023-01-01-preview&currencyCode=%27{cur}%27&$filter={}", self.base, coded(filter)); for _ in 0..20 {
-            let mut r = self.a.get(&url).call().map_err(|e| format!("Azure's price list couldn't be reached: {e}"))?; if r.status() != 200 { return Err(format!("Azure's price list answered with error {}.", r.status().as_u16())); } let v: Value = r.body_mut().with_config().limit(50 << 20).read_json().map_err(|_| "Azure's price list made no sense.".to_string())?; all.extend(v["Items"].as_array().ok_or("Azure's price list made no sense.")?.iter().cloned());
+            let mut go = 0; let mut r = loop { let r = self.a.get(&url).call().map_err(|e| format!("Azure's price list couldn't be reached: {e}"))?; let c = r.status().as_u16(); /* It tells people who ask a lot to slow down. */ if !matches!(c, 429 | 500 | 502 | 503 | 504) || go >= 5 { break r; } let told = r.headers().get("retry-after").and_then(|h| h.to_str().ok()?.trim().parse::<u64>().ok()); std::thread::sleep(if self.base == PRICES { std::time::Duration::from_secs(told.unwrap_or(2 << go).clamp(1, 60)) } else { std::time::Duration::from_millis(5) }); go += 1; }; if r.status() != 200 { return Err(format!("Azure's price list answered with error {}.", r.status().as_u16())); } let v: Value = r.body_mut().with_config().limit(50 << 20).read_json().map_err(|_| "Azure's price list made no sense.".to_string())?; all.extend(v["Items"].as_array().ok_or("Azure's price list made no sense.")?.iter().cloned());
             match v["NextPageLink"].as_str().filter(|n| !n.is_empty()) { None => return Ok(all), Some(n) if n.replacen(":443/", "/", 1).starts_with(&format!("{}/", self.base)) => url = n.into(), Some(_) => return Err("Azure's price list went on somewhere else, so it wasn't followed.".into()) }
         } Err("Azure's price list had too many pages.".into()) })();
         if r.is_ok() { self.had.lock().unwrap().insert(k, r.clone()); } r
     }
+    /// Asks about many machine sizes and disks together, so a whole migration takes a few questions and not one for each.
+    /// What comes back is kept under the question each would have asked by itself.
+    pub fn many(&self, sizes: &[&str], disks: &[(&str, f64)], region: &str, cur: &str, say: &dyn Fn(usize, usize)) -> Result<(), String> {
+        let mut w: Vec<(&str, String, String)> = sizes.iter().map(|z| ("armSkuName", z.to_string(), every(z, region))).collect(); for (k, gb) in disks { if let Some(p) = disk(k, *gb, region) { w.push(("skuName", p.skus[0].clone(), stored(&p.skus[0], region))); } }
+        w.sort(); w.dedup(); w.retain(|x| !self.had.lock().unwrap().contains_key(&format!("{cur} {}", x.2))); let all = w.len(); let mut done = 0;
+        for l in w.chunk_by(|a, b| a.0 == b.0).flat_map(|l| l.chunks(12)) {
+            say(done, all); let k = l[0].0; let any = l.iter().map(|x| format!("{k} eq '{}'", x.1)).collect::<Vec<_>>().join(" or "); let v = self.ask(&if k == "skuName" { format!("serviceName eq 'Storage' and priceType eq 'Consumption' and ({any}) and armRegionName eq '{region}'") } else { format!("serviceName eq 'Virtual Machines' and ({any}) and armRegionName eq '{region}'") }, cur)?;
+            let mut h = self.had.lock().unwrap(); for x in l { h.insert(format!("{cur} {}", x.2), Ok(v.iter().filter(|i| s(i, k) == x.1).cloned().collect())); } done += l.len();
+        } Ok(())
+    }
     fn part(&self, p: &Part, cur: &str) -> Result<f64, String> {
-        let q = |s: &str| format!("'{}'", s.replace('\'', "''")); let mut f = format!("serviceName eq {} and priceType eq 'Consumption'", q(p.service)); let vm = p.service == "Virtual Machines"; if !p.skus.is_empty() { let k = if vm { "armSkuName" } else { "skuName" }; f += &format!(" and ({})", p.skus.iter().map(|x| format!("{k} eq {}", q(x))).collect::<Vec<_>>().join(" or ")); if let Some(r) = &p.region { f += &format!(" and armRegionName eq {}", q(r)); } } else if let Some(m) = &p.meter { f += &format!(" and meterName eq {}", q(m)); }
-        let v = self.ask(&f, cur)?; let ok = |i: &&Value| { let (m, n) = (s(i, "meterName"), s(i, "productName")); i["tierMinimumUnits"].as_f64().unwrap_or(0.) == 0. && !m.contains("Spot") && !m.contains("Low Priority") && p.meter.as_ref().is_none_or(|x| x == m) && match &p.product { Product::Any => true, Product::Is(x) => x == n, Product::Windows(w) => n.ends_with("Windows") == *w && !n.contains("Cloud Services"), Product::Linux(l) => n.ends_with("Linux") == *l } && per(i).is_some() };
+        let q = |s: &str| format!("'{}'", s.replace('\'', "''")); let mut f = if let (true, [k], Some(r)) = (p.service == "Virtual Machines", &p.skus[..], &p.region) { every(k, r) } else { String::new() }; let whole = !f.is_empty(); if !whole { f = format!("serviceName eq {} and priceType eq 'Consumption'", q(p.service)); let vm = p.service == "Virtual Machines"; if !p.skus.is_empty() { let k = if vm { "armSkuName" } else { "skuName" }; f += &format!(" and ({})", p.skus.iter().map(|x| format!("{k} eq {}", q(x))).collect::<Vec<_>>().join(" or ")); if let Some(r) = &p.region { f += &format!(" and armRegionName eq {}", q(r)); } } else if let Some(m) = &p.meter { f += &format!(" and meterName eq {}", q(m)); } }
+        let v = self.ask(&f, cur)?; let ok = |i: &&Value| { let (m, n) = (s(i, "meterName"), s(i, "productName")); i["tierMinimumUnits"].as_f64().unwrap_or(0.) == 0. && s(i, "type") == "Consumption" && !m.contains("Spot") && !m.contains("Low Priority") && p.meter.as_ref().is_none_or(|x| x == m) && match &p.product { Product::Any => true, Product::Is(x) => x == n, Product::Windows(w) => n.ends_with("Windows") == *w && !n.contains("Cloud Services"), Product::Linux(l) => n.ends_with("Linux") == *l } && per(i).is_some() };
         let fits: Vec<&Value> = v.iter().filter(ok).collect(); let there = |r: &str| fits.iter().filter(|i| s(i, "armRegionName") == r).map(|i| i["retailPrice"].as_f64().unwrap_or(0.) * per(i).unwrap_or(0.)).collect::<Vec<_>>(); let mut n = p.region.as_deref().map_or(vec![], there); if n.is_empty() { n = there("Global"); } n.sort_by(f64::total_cmp); n.dedup();
         match n[..] { [x] => Ok(x * p.times), [] => Err(format!("Azure's price list has nothing for {}{}.", p.what, p.region.as_ref().map_or(String::new(), |r| format!(" in {r}")))), _ => Err(format!("Azure's price list has more than one price for {}, so RuneCloud didn't pick.", p.what)) }
     }
     /// A machine that runs all month.
     pub fn machine(&self, size: &str, windows: bool, region: &str, cur: &str) -> Result<f64, String> { self.part(&Part { region: Some(region.into()), skus: vec![size.into()], product: Product::Windows(windows), ..part(size, "Virtual Machines") }, cur) }
+    /// A month of one machine, without Windows, when it's paid for ahead: "r1" and "r3" are reservations for one and three
+    /// years, "s1" and "s3" savings plans. A reservation's price is for its whole term, though the list calls it hourly.
+    pub fn ahead(&self, size: &str, deal: &str, region: &str, cur: &str) -> Result<f64, String> {
+        let v = self.ask(&every(size, region), cur)?; let (years, term) = if deal.ends_with('3') { (3., "3 Years") } else { (1., "1 Year") }; let mut n: Vec<f64> = v.iter().filter(|i| { let (m, p) = (s(i, "meterName"), s(i, "productName")); s(i, "armRegionName") == region && !p.ends_with("Windows") && !p.contains("Cloud Services") && !m.contains("Spot") && !m.contains("Low Priority") })
+            .filter_map(|i| if deal.starts_with('r') { (s(i, "type") == "Reservation" && s(i, "reservationTerm") == term).then(|| i["retailPrice"].as_f64().map(|p| p / years / 12.))? } else { if s(i, "type") != "Consumption" { return None; } i["savingsPlan"].as_array()?.iter().find(|x| s(x, "term") == term)?["retailPrice"].as_f64().map(|p| p * HOURS) }).filter(|p| *p > 0.).collect();
+        n.sort_by(f64::total_cmp); n.dedup(); match n[..] { [x] => Ok(x), [] => Err(format!("Azure's price list has no {} for {size} in {region}.", if deal.starts_with('r') { "reservation" } else { "savings plan" })), _ => Err(format!("Azure's price list has more than one price for {size} paid ahead, so RuneCloud didn't pick.")) }
+    }
     pub fn disk(&self, kind: &str, gb: f64, region: &str, cur: &str) -> Result<f64, String> { self.part(&disk(kind, gb, region).ok_or(format!("RuneCloud can't price {kind} disks of {gb:.0} GB."))?, cur) }
     /// The price a month, or why there isn't one.
     fn side(&self, n: &Need, cur: &str) -> Side { match n { Need::Nothing | Need::Free => Side::Cost(0., String::new(), ""), Need::Use => Side::Use, Need::Unknown(w) => Side::No(w.clone()), Need::Parts(p, note) => { let mut t = 0.; for x in p { match self.part(x, cur) { Ok(n) => t += n, Err(e) => return Side::No(e) } } let w = p.iter().map(|x| x.what.as_str()).collect::<Vec<_>>().join(" and "); Side::Cost(t, w, note) } } }
@@ -93,6 +110,12 @@ impl Prices {
         b.lines.sort_by(|x, y| (y.now - y.was).abs().total_cmp(&(x.now - x.was).abs())); b
     }
 }
+/// Every price of one machine size in one region, so it's asked about once however it's paid for.
+fn every(size: &str, region: &str) -> String { let q = |s: &str| s.replace('\'', "''"); format!("serviceName eq 'Virtual Machines' and armSkuName eq '{}' and armRegionName eq '{}'", q(size), q(region)) }
+/// The same for one kind of disk, as `part` asks it.
+fn stored(sku: &str, region: &str) -> String { format!("serviceName eq 'Storage' and priceType eq 'Consumption' and (skuName eq '{sku}') and armRegionName eq '{region}'") }
+/// Whether this is the price list saying there's no such price, and not a price that couldn't be fetched.
+pub fn none_such(e: &str) -> bool { e.starts_with("Azure's price list has no ") }
 enum Side { Cost(f64, String, &'static str), Use, No(String) }
 /// How many of these a month has. None if it isn't charged by time.
 fn per(i: &Value) -> Option<f64> { match s(i, "unitOfMeasure") { "1 Hour" | "1/Hour" => Some(HOURS), "1/Day" | "1 Day" => Some(HOURS / 24.), "1/Month" | "1 Month" => Some(1.), _ => None } }

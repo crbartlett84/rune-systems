@@ -443,12 +443,18 @@ Ctrl+Shift+M. Plans a move from VMware to Azure. Read vCenter, or open an RVTool
   without agents, and by when each system's maker stops supporting it.
 - **The size and the price.** The smallest Azure size with as many cores and as much memory as now, or one that goes by how
   busy each machine has been, and the public price for the region you pick, with or without your own Windows licences.
+- **Ways to pay.** What the plan comes to as you go, and with one- or three-year reservations or savings plans: how much less a
+  month, and how much you'd be signing up for. Paying ahead covers the machine, not Windows or its disks.
+- **Whether there's room.** Pick a subscription, and RuneCloud asks Azure what's left of its limits in that region, for all of it
+  and wave by wave. **Copy what to ask for** gives the text for a quota request. It only needs the Reader role.
 - **A first go at the order.** Small, simple groups first, with machines whose names start alike kept together, and how long
   each wave takes to copy. Move machines between waves, or leave them out. Domain controllers get no wave, because it's
   better to make new ones in Azure.
 
 Reading again, or opening a newer export of the same machines, keeps what you decided. For other hypervisors, a CSV works too: it needs a name, cores and
 memory, and does better with an operating system and disk size.
+
+![Ways to pay for a migration: what it comes to as you go, and with reservations or savings plans](docs/migrate-paying.webp)
 
 ### Reading vCenter
 
@@ -468,7 +474,8 @@ never gets less than half the memory it has, because VMware only counts memory t
 these figures, and neither does a single ESXi host.
 
 **What it can't know:** which machines depend on each other, and what's inside them, like BitLocker or dynamic disks. Prices
-leave out backups, traffic, networks and any discount you have.
+leave out backups, traffic, networks and any discount you have. Room in your limits isn't a promise either: Azure can run out of a
+size on the day.
 
 Machine names stay on your PC. Only sizes, disks and the region go out, to Azure's public price list. The plan is locked to your
 Windows account, and **Delete this plan** removes it. Nothing in VMware is changed, and nothing is moved.
