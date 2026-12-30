@@ -415,27 +415,43 @@ What can move comes from [Azure resource types for move operations](https://lear
 
 ![34 of Contoso's VMware machines, what they'd cost in Azure, and what's in the way of them](docs/migrate.webp)
 
-Ctrl+Shift+M. Plans a move from VMware to Azure. Open an RVTools export
-(`.xlsx`) and RuneCloud says:
+Ctrl+Shift+M. Plans a move from VMware to Azure. Read vCenter, or open an RVTools export (`.xlsx`), and RuneCloud says:
 
 - **What's in the way.** Shared and raw disks, 32-bit and unsupported systems, disks that are too big, USB keys, names Azure
   won't take, and more, each with what to do about it. It goes by
   [Microsoft's limits](https://learn.microsoft.com/azure/migrate/migrate-support-matrix-vmware-migration) for migrating
   without agents, and by when each system's maker stops supporting it.
-- **The size and the price.** The smallest Azure size with as many cores and as much memory as now, and the public price for
-  the region you pick, with or without your own Windows licences.
+- **The size and the price.** The smallest Azure size with as many cores and as much memory as now, or one that goes by how
+  busy each machine has been, and the public price for the region you pick, with or without your own Windows licences.
 - **A first go at the order.** Small, simple groups first, with machines whose names start alike kept together, and how long
   each wave takes to copy. Move machines between waves, or leave them out. Domain controllers get no wave, because it's
   better to make new ones in Azure.
 
-A newer export of the same machines keeps what you decided. For other hypervisors, a CSV works too: it needs a name, cores and
+Reading again, or opening a newer export of the same machines, keeps what you decided. For other hypervisors, a CSV works too: it needs a name, cores and
 memory, and does better with an operating system and disk size.
 
-**What it can't know from a file:** which machines depend on each other, how busy they really are (so nothing is made smaller),
-and what's inside them, like BitLocker or dynamic disks. Prices leave out backups, traffic, networks and any discount you have.
+### Reading vCenter
 
-The file is read on your PC. Only sizes, disks and the region go out, to Azure's public price list. The plan is locked to your
-Windows account, and **Delete this plan** removes it. Nothing is contacted in VMware, and nothing is moved.
+RuneCloud only reads. Give it an account with VMware's own **Read-only** role, on the vCenter itself and passed down to
+everything in it. One ESXi host works too. Accounts that sign in through another service, like Entra, don't.
+
+- **The certificate.** vCenter often makes its own, which Windows doesn't trust. RuneCloud then shows its fingerprint and sends
+  nothing until you say it's the right one. If it ever changes, you're asked again.
+- **The password.** It's only kept if you tick **Remember the password on this PC**, locked to your Windows account. It never
+  goes into a log. **Forget all of it** removes it.
+- **A wrong password** is tried once and never again by itself, so the account doesn't get locked.
+- **What it couldn't read** is said on the page and in the report.
+
+**Sizing by how busy they've been** takes what each machine used for 95% of the last month, or of the last day if that was more,
+and adds 30%. Those are averages, over two hours for the month and five minutes for the day, so short peaks don't show. A machine
+never gets less than half the memory it has, because VMware only counts memory that was touched lately. An export doesn't have
+these figures, and neither does a single ESXi host.
+
+**What it can't know:** which machines depend on each other, and what's inside them, like BitLocker or dynamic disks. Prices
+leave out backups, traffic, networks and any discount you have.
+
+Machine names stay on your PC. Only sizes, disks and the region go out, to Azure's public price list. The plan is locked to your
+Windows account, and **Delete this plan** removes it. Nothing in VMware is changed, and nothing is moved.
 
 ## Reports
 

@@ -27,7 +27,7 @@ pub mod snaps;
 pub mod tasks; pub mod sheet; pub mod tidy;
 pub mod term;
 pub mod tools;
-pub mod watch;
+pub mod vmware; pub mod watch;
 #[cfg(any(test, feature = "pretend"))] pub mod pretend;
 #[cfg(windows)] pub mod keep;
 #[cfg(windows)] pub mod shell;

@@ -7095,13 +7095,14 @@ dependencies = [
 
 [[package]]
 name = "runecloud"
-version = "0.22.0"
+version = "0.23.0"
 dependencies = [
  "alacritty_terminal",
  "embed-resource",
  "flate2",
  "gpui-kit",
  "jiff 1.1.1",
+ "native-tls",
  "quick-xml",
  "raw-window-handle",
  "resvg",
