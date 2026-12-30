@@ -25,6 +25,8 @@ pub fn log() -> Result<crate::watch::Log, String> { Ok(load("watch.dat")?.unwrap
 pub fn changes() -> Result<Vec<crate::tasks::Entry>, String> { Ok(load("changes.dat")?.unwrap_or_default()) } pub fn keep_changes(l: &Vec<crate::tasks::Entry>) -> Result<(), String> { save("changes.dat", l) }
 /// How to get into VMware. The password is only in it if someone ticked the box.
 pub fn vmware() -> Result<crate::vmware::Login, String> { Ok(load("vmware.dat")?.unwrap_or_default()) } pub fn keep_vmware(l: &crate::vmware::Login) -> Result<(), String> { save("vmware.dat", l) }
+/// The way in to Microsoft 365. What keeps it signed in is only in it if someone ticked the box.
+pub fn office() -> Result<crate::office::Link, String> { Ok(load("office.dat")?.unwrap_or_default()) } pub fn keep_office(l: &crate::office::Link) -> Result<(), String> { save("office.dat", &l.to_keep()) }
 /// The migration being planned.
 pub fn trip() -> Result<Option<crate::migrate::Plan>, String> { Ok(load("migrate.dat")?.flatten()) } pub fn keep_trip(l: &Option<crate::migrate::Plan>) -> Result<(), String> { save("migrate.dat", l) }
 /// Who was asked about something unused, and what they said.

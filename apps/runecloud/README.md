@@ -174,12 +174,32 @@ Turn it on and RuneCloud reads Azure every hour, every 4 hours or once a day, an
 - **New blind spots**, unless you've said you know about them
 - **Costs:** a budget at 90% or over, a month heading at least 25% above the last, or a day at least 60% above the week before
 - **Microsoft's notices**, checked every half hour
+- **Microsoft 365 incidents**, and when they're over, if you've set that up
 
 The first look is the starting point, not news. After that, each thing is mentioned once. You can turn off notifications for any of these, and they're still listed.
 
 Closing the window leaves it by the clock while Watch is on. It can start with Windows, out of sight. It only watches while this PC is on and the Azure sign-in still works. If it can't check, it says so. It's no replacement for Azure Monitor alerts on things that can't wait.
 
 Microsoft's notices show up whether Watch is on or not. Outages, maintenance, retirements and security notices for your own subscriptions come from Azure Service Health, and big outages for everyone from [Azure's status page](https://azure.status.microsoft/en-us/status).
+
+### Microsoft 365
+
+![Watch, with Azure's notices, and an incident in Exchange Online opened to show what it does to people and what Microsoft is doing about it](docs/watch-365.webp)
+
+Watch can also list incidents and advisories in Exchange, Teams, SharePoint and the rest. The Azure CLI's sign-in can't ask for
+those, so this has a sign-in of its own, through an app registration in your company. Under **Microsoft 365** on the Watch page:
+
+1. **Make the app registration**, once. **Copy the commands** gives five lines for PowerShell with the Azure CLI. They make an app
+   called RuneCloud, only for your company, with one permission that needs approving, `ServiceHealth.Read.All`. The app has no
+   password, and reads only as whoever signs in. Cloud Application Administrator is enough to run them.
+   To do it by hand in Entra: a new registration for this directory only, a **Mobile and desktop** redirect to `http://localhost`,
+   the delegated Microsoft Graph permissions `ServiceHealth.Read.All`, `openid`, `profile` and `offline_access`, then **Grant admin consent**.
+2. **Paste its application ID.**
+3. **Sign in** in your browser, with an account that has a role like Service Support Administrator.
+
+The sign-in is forgotten when RuneCloud closes, unless you turn on **Stay signed in on this PC**, which locks it to your Windows
+account. **Forget all of it** removes it here, and deleting the app in Entra ends it for everyone. If it runs out or a
+Conditional Access rule stops it, it's listed under Blind spots, and what was read last stays up.
 
 ## History
 
@@ -558,6 +578,6 @@ Neither holds sign-ins, keys, secret values, what's in a file, or what was said 
 ## What it leaves on the PC
 
 The last inventory, who has access if you've read that, a snapshot of each day, the owners you set, changes you've planned and run, costs and repos read, your settings, the blind spots you know about, an AI key if you gave one, the rules of firewalls you've added and any key you chose to keep, what Watch has mentioned, and the change log, in `%APPDATA%\Rune Systems\RuneCloud`, locked to your
-Windows account. Sign-ins stay with the Azure CLI and the GitHub CLI. It asks key vaults for names and dates, never values. Turning Watch on adds a Start menu shortcut, because Windows only shows notifications from programs that have one.
+Windows account. Sign-ins stay with the Azure CLI and the GitHub CLI, apart from ones you ask it to remember. It asks key vaults for names and dates, never values. Turning Watch on adds a Start menu shortcut, because Windows only shows notifications from programs that have one.
 
 Free and open source under the GPL v3.
