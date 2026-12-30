@@ -4,10 +4,33 @@ on:
     branches: [main]
     tags: ["v*"]
   pull_request:
+  # By hand, this checks every app.
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
+  changed:
+    # Only the apps a push can have changed are built and tested.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      apps: ${{ steps.which.outputs.apps }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Which apps changed
+        id: which
+        env:
+          BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          TAG: ${{ github.ref_type == 'tag' }}
+        run: |
+          if [ "$TAG" = true ]; then BEFORE=; fi
+          apps=$(python3 tools/changed.py "$BEFORE")
+          echo "apps=$apps" >> "$GITHUB_OUTPUT"
+          echo "Checking: $apps" | tee -a "$GITHUB_STEP_SUMMARY"
   vault-formats:
+    needs: changed
+    if: contains(fromJSON(needs.changed.outputs.apps), 'runevault')
     # OpenSSL and Java are the referees here, and this image has both.
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -19,6 +42,8 @@ jobs:
       - name: Every format, both ways, against OpenSSL and keytool
         run: openssl version && keytool -version && cargo test --locked --profile quick -p runevault
   runemill:
+    needs: changed
+    if: contains(fromJSON(needs.changed.outputs.apps), 'runemill')
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -37,6 +62,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: RuneMill-linux-x64, path: runemill-linux-x64 }
   runehearth:
+    needs: changed
+    if: contains(fromJSON(needs.changed.outputs.apps), 'runehearth')
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -59,6 +86,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: RuneHearth-linux-x64, path: runehearth-linux-x64 }
   runecloud:
+    needs: changed
+    if: contains(fromJSON(needs.changed.outputs.apps), 'runecloud')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -76,6 +105,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: RuneCloud-check-linux-x64, path: target/release/runecloud-check }
   windows:
+    needs: changed
+    if: contains(fromJSON(needs.changed.outputs.apps), 'runeflow') || contains(fromJSON(needs.changed.outputs.apps), 'runetrail') || contains(fromJSON(needs.changed.outputs.apps), 'runevault') || contains(fromJSON(needs.changed.outputs.apps), 'runepulse') || contains(fromJSON(needs.changed.outputs.apps), 'runehearth-windows') || contains(fromJSON(needs.changed.outputs.apps), 'runecloud')
+    env:
+      APPS: ${{ needs.changed.outputs.apps }}
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
@@ -84,13 +117,21 @@ jobs:
         run: rustup toolchain install 1.101.0 --profile minimal && rustup default 1.101.0
       - uses: Swatinem/rust-cache@v2
       - name: Test the engine
-        run: cargo test --locked -p runeflow -p runetrail -p runepulse -p runehearth-windows -p runecloud --lib
+        shell: pwsh
+        run: |
+          # RuneVault has a job of its own for this.
+          $p = @('runeflow', 'runetrail', 'runepulse', 'runehearth-windows', 'runecloud' | Where-Object { $_ -in ($env:APPS | ConvertFrom-Json) } | ForEach-Object { '-p'; $_ })
+          if ($p) { cargo test --locked @p --lib; exit $LASTEXITCODE }
       - name: Build
-        run: cargo build --locked --release -p runeflow -p runetrail -p runevault -p runepulse -p runehearth-windows -p runecloud
+        shell: pwsh
+        run: |
+          $p = @('runeflow', 'runetrail', 'runevault', 'runepulse', 'runehearth-windows', 'runecloud' | Where-Object { $_ -in ($env:APPS | ConvertFrom-Json) } | ForEach-Object { '-p'; $_ })
+          cargo build --locked --release @p; exit $LASTEXITCODE
       - name: Needs nothing installed
         shell: pwsh
         run: |
           foreach ($exe in 'runeflow', 'runeflow-cli', 'runetrail', 'runevault', 'runepulse', 'runehearth-windows', 'runecloud', 'runecloud-check') {
+            if (($exe -replace '-(cli|check)$') -notin ($env:APPS | ConvertFrom-Json)) { continue }
             $text = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes("target\release\$exe.exe"))
             if ($text -match '(?i)(VCRUNTIME|MSVCP)\d+(_\d)?\.dll') { "$exe.exe needs $($Matches[0]), which a fresh PC doesn't have"; exit 1 }
           }
@@ -98,6 +139,7 @@ jobs:
         shell: pwsh
         run: |
           foreach ($app in 'RuneFlow', 'RuneTrail', 'RuneVault', 'RunePulse', 'RuneHearth-windows', 'RuneCloud') {
+            if ($app -notin ($env:APPS | ConvertFrom-Json)) { continue }
             $p = if ($app -eq 'RuneTrail') { Start-Process target\release\$app.exe -ArgumentList C:\Windows\Logs, C:\Windows\INF\setupapi.dev.log, C:\nothing-here.log -PassThru } else { Start-Process target\release\$app.exe -PassThru }
             foreach ($i in 1..60) { Start-Sleep -Milliseconds 500; $p.Refresh(); if ($p.HasExited -or $p.MainWindowTitle -like "*$($app -replace '-windows')*") { break } }
             if ($p.HasExited -or $p.MainWindowTitle -notlike "*$($app -replace '-windows')*") { "${app}: no window (exited: $($p.HasExited))"; exit 1 }
@@ -108,6 +150,7 @@ jobs:
             "$app opened and closed"
           }
       - name: Compare with netstat
+        if: contains(fromJSON(needs.changed.outputs.apps), 'runeflow')
         shell: pwsh
         run: |
           # The two tools can't read at the same instant, so allow a few tries.
@@ -126,45 +169,50 @@ jobs:
       - name: Package
         shell: pwsh
         run: |
-          New-Item -ItemType Directory RuneFlow | Out-Null
-          Copy-Item target\release\runeflow.exe, target\release\runeflow-cli.exe, LICENSE RuneFlow
-          New-Item -ItemType Directory RuneTrail | Out-Null
-          Copy-Item target\release\runetrail.exe, LICENSE RuneTrail
-          New-Item -ItemType Directory RuneVault | Out-Null
-          Copy-Item target\release\runevault.exe, LICENSE RuneVault
-          New-Item -ItemType Directory RunePulse | Out-Null
-          Copy-Item target\release\runepulse.exe, LICENSE RunePulse
-          New-Item -ItemType Directory RuneHearth | Out-Null
-          Copy-Item target\release\runehearth-windows.exe RuneHearth\RuneHearth.exe
-          Copy-Item LICENSE RuneHearth
-          New-Item -ItemType Directory RuneCloud | Out-Null
-          Copy-Item target\release\runecloud.exe, target\release\runecloud-check.exe, LICENSE RuneCloud
+          $files = [ordered]@{ RuneFlow = 'runeflow', 'runeflow-cli'; RuneTrail = , 'runetrail'; RuneVault = , 'runevault'; RunePulse = , 'runepulse'; RuneCloud = 'runecloud', 'runecloud-check' }
+          foreach ($app in $files.Keys) {
+            if ($app -notin ($env:APPS | ConvertFrom-Json)) { continue }
+            New-Item -ItemType Directory $app | Out-Null
+            foreach ($f in $files[$app]) { Copy-Item target\release\$f.exe $app }
+            Copy-Item LICENSE $app
+          }
+          if ('runehearth-windows' -in ($env:APPS | ConvertFrom-Json)) {
+            New-Item -ItemType Directory RuneHearth | Out-Null
+            Copy-Item target\release\runehearth-windows.exe RuneHearth\RuneHearth.exe
+            Copy-Item LICENSE RuneHearth
+          }
       - uses: actions/upload-artifact@v4
+        if: contains(fromJSON(needs.changed.outputs.apps), 'runeflow')
         with:
           name: RuneFlow-windows-x64
           path: RuneFlow
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
+        if: contains(fromJSON(needs.changed.outputs.apps), 'runetrail')
         with:
           name: RuneTrail-windows-x64
           path: RuneTrail
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
+        if: contains(fromJSON(needs.changed.outputs.apps), 'runevault')
         with:
           name: RuneVault-windows-x64
           path: RuneVault
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
+        if: contains(fromJSON(needs.changed.outputs.apps), 'runepulse')
         with:
           name: RunePulse-windows-x64
           path: RunePulse
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
+        if: contains(fromJSON(needs.changed.outputs.apps), 'runehearth-windows')
         with:
           name: RuneHearth-windows-x64
           path: RuneHearth
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
+        if: contains(fromJSON(needs.changed.outputs.apps), 'runecloud')
         with:
           name: RuneCloud-windows-x64
           path: RuneCloud
