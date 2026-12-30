@@ -77,7 +77,7 @@ fn owner<'a>(id: &str, m: &HashMap<&str, &'a Thing>) -> Option<&'a Thing> { let 
 /// Something that seems to be paid for and not used.
 #[derive(Debug, Clone, PartialEq)] pub struct Idle { pub id: String, pub name: String, pub what: &'static str, pub why: String, pub monthly: Option<f64> }
 pub fn idle(v: &Inventory, cur: &str) -> Vec<Idle> {
-    let none = |x: &Value| x.is_null() || x.as_array().is_some_and(Vec::is_empty); let today = v.costs.today; let mut o = vec![];
+    let none = |x: &Value| x.is_null() || x.as_array().is_some_and(Vec::is_empty); let today = if v.costs.at == 0 { today() } else { v.costs.today }; let mut o = vec![]; let links: std::collections::HashSet<String> = v.things.iter().filter(|x| x.kind == "microsoft.network/connections").flat_map(|x| ["virtualNetworkGateway1", "virtualNetworkGateway2"].map(|k| x.props[k]["id"].as_str().unwrap_or("").to_lowercase())).collect();
     for x in &v.things {
         let p = &x.props; let (what, why) = match x.kind.as_str() {
             "microsoft.compute/disks" if p["diskState"] == "Unattached" => ("Disk", "It isn't attached to anything.".to_string()),
@@ -87,6 +87,10 @@ pub fn idle(v: &Inventory, cur: &str) -> Vec<Idle> {
             "microsoft.network/natgateways" if none(&p["subnets"]) => ("NAT gateway", "No subnet uses it.".into()),
             "microsoft.network/loadbalancers" if none(&p["backendAddressPools"]) => ("Load balancer", "It has nothing behind it.".into()),
             "microsoft.network/privateendpoints" if ["privateLinkServiceConnections", "manualPrivateLinkServiceConnections"].iter().flat_map(|k| p[k].as_array().into_iter().flatten()).any(|c| ["Disconnected", "Rejected"].contains(&c["properties"]["privateLinkServiceConnectionState"]["status"].as_str().unwrap_or(""))) => ("Private endpoint", "What it led to has cut it off.".into()),
+            "microsoft.network/virtualnetworkgateways" if !links.contains(&x.id) && none(&p["vpnClientConfiguration"]["vpnClientAddressPool"]["addressPrefixes"]) && ["Vpn", "ExpressRoute"].iter().any(|k| p["gatewayType"] == *k) => ("Gateway", "No connection uses it, that you can see.".into()),
+            "microsoft.network/applicationgateways" if p["backendAddressPools"].as_array().is_some_and(|l| l.iter().all(|b| none(&b["properties"]["backendAddresses"]) && none(&b["properties"]["backendIPConfigurations"]))) && none(&p["redirectConfigurations"]) => ("Application gateway", "It has nothing behind it.".into()),
+            "microsoft.network/expressroutecircuits" if p["serviceProviderProvisioningState"] == "NotProvisioned" => ("ExpressRoute circuit", "The provider hasn't set it up. Azure charges for it from the day it's made.".into()),
+            "microsoft.network/ddosprotectionplans" if none(&p["virtualNetworks"]) && none(&p["publicIPAddresses"]) => ("DDoS protection plan", "It protects nothing.".into()),
             "microsoft.compute/snapshots" => { let Some(d) = date(&p["timeCreated"]) else { continue }; let n = d.until(today).map_or(0, |s| s.get_days()); if n < 90 { continue; } ("Snapshot", format!("It was made {n} days ago.")) }
             _ => continue,
         };

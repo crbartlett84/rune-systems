@@ -24,7 +24,7 @@ pub mod request;
 pub mod rules;
 pub mod script;
 pub mod snaps;
-pub mod tasks;
+pub mod tasks; pub mod tidy;
 pub mod term;
 pub mod tools;
 pub mod watch;

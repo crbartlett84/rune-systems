@@ -42,7 +42,7 @@ impl RuneCloud {
             if h.gaps().count() == h.reads.len() && a.inv.health.at != 0 { a.inv.health.reads = h.reads; } else { a.inv.health = h; } if let Err(e) = keep::keep_inventory(&a.inv) { w.push_notification(Notification::error(e), cx); } a.sift(cx); a.look_over(w, cx); } cx.notify(); }).ok(); }).detach();
     }
     /// Compares what's true now with what's been said already.
-    pub(super) fn look_over(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn look_over(&mut self, w: &mut Window, cx: &mut Context<Self>) { self.retidy();
         if !self.keep.watch.on || self.inv.at == 0 { return; } let news = self.watching.log.check(&self.inv, &self.drift, &self.keep.known, &self.keep.watch.quiet, secs()); self.keep_log(w, cx);
         match news.as_slice() { [] => {} [e] => self.tell(e.title.clone(), e.text.clone(), w, cx), v => { let mut t: Vec<&str> = v.iter().take(3).map(|e| e.title.as_str()).collect(); let more = v.len() - t.len(); let m = format!("And {more} more."); if more > 0 { t.push(&m); } self.tell(format!("{} new things in Azure", v.len()), t.join("\n"), w, cx) } } cx.notify();
     }

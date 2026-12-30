@@ -208,14 +208,35 @@ and changes nothing in Azure. Owners also show beside idle costs and missing bac
 After the inventory, RuneCloud asks what each subscription has cost this month and last. It shows the month so far, where
 it's heading, each day, and the total by subscription, service, resource group, resource or tag. It lists what went up,
 your budgets, and what looks paid for and not used: disks nothing is attached to, addresses nothing uses, VMs that were shut
-down without being released, empty app service plans, NAT gateways and load balancers with nothing behind them, cut-off
-private endpoints, and snapshots older than 90 days. **Copy as a table** pastes into Excel.
+down without being released, empty app service plans, gateways and load balancers with nothing behind them, ExpressRoute circuits
+the provider never set up, cut-off private endpoints, and snapshots older than 90 days. **Copy as a table** pastes into Excel.
 
 - You need the Cost Management Reader role, or Reader. With an Enterprise or Customer Agreement, a billing administrator
   also has to let Azure users see charges. A subscription whose costs can't be read is a blind spot, and the total says so.
 - Azure's costs run a day or two behind, so comparisons stop two days ago. Azure also limits how fast it answers, so many
   subscriptions take a few minutes.
 - These are charges before tax and credits, as Azure shows them. Different currencies are never added together.
+
+### Clean-up
+
+![Clean-up at Contoso: who to write to, what's still to ask about, and hints about who might know when nobody is named](docs/clean-up.webp)
+
+Azure can't tell why something is kept, so ask before removing it. **Clean-up**, at the top of Costs, keeps track of that.
+
+1. **Write.** RuneCloud drafts one message to each owner: what looks unused, where it is, why, and what it costs a month.
+   Change it as you like, and open it in your own mail program or copy it. RuneCloud sends nothing. Tell it when it's gone out.
+2. **Wait.** After two weeks without an answer it goes to the top of the list, with a reminder ready to send.
+3. **Note the answer.** It can go, keep it for 3 months or a year, or it isn't theirs. What's kept isn't counted as waste until
+   its time is up, and then it comes back.
+4. **Remove it, somewhere else.** RuneCloud doesn't. **Copy as a task** lists what can go, who agreed, and what to check
+   first: whether Terraform looks after it, what still points at it, and what can't be got back.
+
+Where nobody is named, it gives hints: what the tags say, who changed something there lately, and who was given access right
+there. Once something is gone, it says what it used to cost. If RuneCloud can't tell whether it's gone or you've lost access,
+it says that instead.
+
+**Clutter that costs nothing** adds network interfaces, security groups, route tables, availability sets and resource groups
+with nothing using them. The answers are in the Savings report, and stay on this PC, locked to your Windows account.
 
 ## Repos
 
