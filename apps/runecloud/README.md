@@ -20,6 +20,27 @@ Installs go through Windows' own installer, winget, in a window where you can se
 your company blocks it, Setup links to each maker's page and looks again when you come back. Who you're signed in as is
 always at the top of the window. Only the public Azure cloud works so far, not the government or China ones.
 
+## Finding your way
+
+Everything is in seven parts on the left: **Home**, **Explore**, **Security**, **Costs**, **Change**, **Migrate** and **Reports**.
+The pages in a part are along its top. Ask, the terminal and Settings are at the top right.
+
+**What needs you**, on Home, is one short list: outages, urgent security findings, secrets about to end, things changed by hand,
+budgets that run over, changes waiting for approval and new blind spots. The **...** beside a line says it's done, puts it off for a
+day, a week or a month, or notes who has it. A line that changes comes back. This stays on your PC and tells nobody.
+
+### Focus
+
+![Home, showing only the payroll subscription: 36 of 94 resources, with its own list, costs and changes](docs/focus.webp)
+
+**Everything**, beside the name at the top, or Ctrl+Shift+F. A focus is a name for some subscriptions, resource groups or tags. While
+it's on, Today, Inventory, History, Blind spots, Security, Costs and Drift show only that part. Findings that aren't about one
+resource stay in, because they count everywhere. RuneCloud still reads and watches all of it, and Network, Access, Reports and every
+safety check go by all of it. Azure only gives costs by the day for a whole subscription, so a focus on part of one leaves those out.
+
+In the inventory, network cards, disks, extensions and addresses are folded in under the machine they belong to, and what Azure
+made by itself under what it made it for. **+3** opens them. Searching, or picking a kind, always looks through all of them.
+
 ## Inventory and blind spots
 
 ![Blind spots: a subscription that only shows up because a network points at it, and a key vault with no permission, each with what would fix it](docs/blind-spots.webp)

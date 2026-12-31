@@ -15,7 +15,7 @@ pub(super) fn day() -> jiff::civil::Date { jiff::Timestamp::now().to_zoned_datet
 impl RuneCloud {
     pub(super) fn asks(&self) -> Vec<Ask> { self.tidying.asks.clone() }
     /// Works out where everything stands, from what's known now.
-    pub(super) fn retidy(&mut self) { let cur = self.currency(); self.tidying.rows = if self.inv.at == 0 { vec![] } else { tidy::rows(&self.inv, &self.tidying.asks, &self.keep.owners, &cur, secs(), day()) }; self.tidying.notes.clear(); for id in self.tidying.open.clone() { self.know(&id); } }
+    pub(super) fn retidy(&mut self) { let cur = self.currency(); self.tidying.rows = if self.inv.at == 0 { vec![] } else { tidy::rows(&self.inv, &self.tidying.asks, &self.keep.owners, &cur, secs(), day()).into_iter().filter(|x| self.lens.holds(&x.id)).collect() }; self.tidying.notes.clear(); for id in self.tidying.open.clone() { self.know(&id); } }
     fn know(&mut self, id: &str) { let Some(x) = self.tidying.rows.iter().find(|x| x.id == id) else { return }; let mut n = vec![]; if x.owner.is_none() && x.stage.askable() { n = tidy::clues(&self.inv, id); if n.is_empty() { n.push("Nothing here hints at who to ask.".into()); } } if !matches!(x.stage, Stage::Gone | Stage::Unseen | Stage::Used) { n.extend(tidy::before(&self.inv, id)); } self.tidying.notes.insert(id.into(), n); }
     fn keep_asks(&mut self, w: &mut Window, cx: &mut Context<Self>) { if let Err(e) = keep::keep_asks(&self.tidying.asks) { w.push_notification(Notification::error(e), cx); } self.retidy(); cx.notify(); }
     /// How many want another word with someone.
