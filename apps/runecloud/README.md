@@ -230,6 +230,27 @@ routes now. What Azure allows comes from Microsoft's documentation as it was in 
 The **as-built document** is one of the reports: the picture, every network, subnet, joining, route, firewall and rule, as Word or a web
 page.
 
+## Logs
+
+![What the firewall turned away in the last day, with who wanted what, how often, and which rule said no](docs/logs.webp)
+
+**Logs**, under Explore, asks Azure's own logs, in Log Analytics. It goes by your Azure sign-in, and needs Log Analytics Reader
+on the workspace, or Reader where the workspace allows that.
+
+**Questions** has 23 that are ready to ask: what the firewall turned away, which of its rules are used, which VPN tunnel dropped,
+who couldn't sign in, who deleted something, who changed access, who uses the key vaults, which machines went quiet and more.
+The grey ones need logs that the workspace doesn't get, and say what would send them. Pick how far back to look, and fill in an
+address or a name to only see what mentions it. **Show the query** has the question in Kusto, to use elsewhere. You can write
+your own too, and keep it.
+
+Asking most tables is free. Tables on the Basic or Auxiliary plan cost money for each GB a question goes through, so RuneCloud
+says about how much that is first, and waits for a yes. It takes 1,000 rows at most, and says so when there are more, or when Azure only
+answered part of it. An answer stays in the window until you save it. The logs RuneCloud keeps itself only say that you asked, not what came back.
+
+**What's kept** lists the tables in a workspace, how much came in over 31 days, what's charged for, how long it's kept, and what
+stopped coming in. **Who sends logs** asks your firewalls, key vaults, gateways, apps and subscriptions where their logs go, and
+lists the ones that send them nowhere. If something happens there, nobody can look it up afterwards.
+
 ## Watch
 
 Turn it on and RuneCloud reads Azure every hour, every 4 hours or once a day, and tells you what's new:

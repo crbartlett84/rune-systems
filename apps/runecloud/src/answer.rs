@@ -47,6 +47,8 @@ impl<T> Answer<T> {
     pub fn some(v: Vec<T>, t: Trouble) -> Self { if v.is_empty() { Self::no(t) } else { Self { got: v, trouble: Some(Trouble::new(How::Partial, format!("Only the first {} came back. {}", 0, t.why))) }.count() } }
     pub fn refused(&self) -> bool { self.trouble.as_ref().is_some_and(|t| t.how == How::Denied) }
     fn count(mut self) -> Self { let n = self.got.len(); if let Some(t) = &mut self.trouble { t.why = t.why.replacen("first 0", &format!("first {n}"), 1); } self }
+    /// What came back and what went wrong, together. Whoever takes it has to say both.
+    pub fn both(self) -> (Vec<T>, Option<Trouble>) { (self.got, self.trouble) }
     /// Changes the contents without opening it.
     pub fn map<U>(self, f: impl FnMut(T) -> Option<U>) -> Answer<U> { Answer { got: self.got.into_iter().filter_map(f).collect(), trouble: self.trouble } }
 }

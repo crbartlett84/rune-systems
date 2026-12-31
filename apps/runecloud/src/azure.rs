@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 use std::{collections::HashMap, process::Command, sync::Mutex, thread, time::Duration};
 use ureq::{Agent, tls::{RootCerts, TlsConfig, TlsProvider}};
 
-pub const ARM: &str = "https://management.azure.com"; pub const GRAPH: &str = "https://graph.microsoft.com"; pub const VAULT: &str = "https://vault.azure.net"; const STORAGE: &str = "https://storage.azure.com/";
+pub const ARM: &str = "https://management.azure.com"; pub const GRAPH: &str = "https://graph.microsoft.com"; pub const VAULT: &str = "https://vault.azure.net"; const LOGS: &str = "https://api.loganalytics.io"; const STORAGE: &str = "https://storage.azure.com/";
 
 pub const NO_CLI: &str = "The Azure CLI isn't on this PC. Setup can install it."; pub const NOBODY: &str = "Nobody is signed in.";
 
@@ -52,17 +52,17 @@ pub fn agent_for(start: u64, finish: u64) -> Agent {
 }
 /// Where tokens come from, given what they're for.
 pub type Tokens = Box<dyn Fn(&str) -> Result<String, String> + Send + Sync>;
-pub struct Az { a: Agent, tokens: Tokens, held: Mutex<HashMap<String, (String, std::time::Instant)>>, pub arm: String, pub graph: String, /** Tests only: every vault lives here. */ pub vaults: Option<String>, patience: Duration }
+pub struct Az { a: Agent, tokens: Tokens, held: Mutex<HashMap<String, (String, std::time::Instant)>>, pub arm: String, pub graph: String, pub logs: String, /** Tests only: every vault lives here. */ pub vaults: Option<String>, patience: Duration }
 impl Az {
     pub fn new() -> Self { Self::with(Box::new(|r| az(&["account", "get-access-token", "--resource", r])?["accessToken"].as_str().map(String::from).ok_or_else(|| "The Azure CLI gave no token.".into()))) }
     /// The same, for one subscription, with whichever sign-in the Azure CLI has for it. That can be in another tenant.
     pub fn at(sub: &str) -> Self { let s = sub.to_string(); Self::with(Box::new(move |r| az(&["account", "get-access-token", "--resource", r, "--subscription", &s])?["accessToken"].as_str().map(String::from).ok_or_else(|| "The Azure CLI gave no token.".into()))) }
     pub fn with(tokens: Tokens) -> Self {
         let a = agent();
-        Self { a, tokens, held: Mutex::default(), arm: ARM.into(), graph: GRAPH.into(), vaults: None, patience: Duration::from_secs(1) }
+        Self { a, tokens, held: Mutex::default(), arm: ARM.into(), graph: GRAPH.into(), logs: LOGS.into(), vaults: None, patience: Duration::from_secs(1) }
     }
     /// Tests only: everything goes to one made-up server.
-    pub fn pretend(base: &str) -> Self { let mut z = Self::with(Box::new(|_| Ok("made-up".into()))); z.arm = base.into(); z.graph = format!("{base}/graph"); z.vaults = Some(format!("{base}/vaults")); z.patience = Duration::from_millis(5); z }
+    pub fn pretend(base: &str) -> Self { let mut z = Self::with(Box::new(|_| Ok("made-up".into()))); z.arm = base.into(); z.graph = format!("{base}/graph"); z.logs = format!("{base}/law"); z.vaults = Some(format!("{base}/vaults")); z.patience = Duration::from_millis(5); z }
     fn token(&self, r: &str) -> Result<String, Trouble> {
         let mut h = self.held.lock().unwrap(); if let Some((t, at)) = h.get(r) && at.elapsed() < Duration::from_secs(240) { return Ok(t.clone()); }
         let t = (self.tokens)(r).map_err(|e| Trouble::new(if e.contains("AADSTS") { How::Denied } else { How::Failed }, format!("No sign-in for this: {e}")))?; h.insert(r.into(), (t.clone(), std::time::Instant::now())); Ok(t)
@@ -90,6 +90,10 @@ impl Az {
             match v["nextLink"].as_str().or(v["@odata.nextLink"].as_str()).filter(|n| !n.is_empty()) { None => return Answer::got(all), Some(n) if n.starts_with(&format!("{base}/")) => url = n.into(), Some(_) => return Answer::some(all, Trouble::new(How::Failed, "The next page was on another server, so it wasn't followed.")) }
         }
         Answer::some(all, Trouble::new(How::Failed, "There were too many pages."))
+    }
+    /// Asks Log Analytics. It can take minutes, so this waits as long as Azure does.
+    pub fn logs_call(&self, path: &str, q: &str) -> Result<(u16, Value), Trouble> {
+        let a = if self.vaults.is_some() { self.a.clone() } else { agent_for(200, 120) }; let mut last = (429, Value::Null); for go in 0..3 { let auth = format!("Bearer {}", self.token(LOGS)?); let mut r = a.post(format!("{}{path}", self.logs)).header("Authorization", auth).header("Prefer", "wait=180").send_json(json!({ "query": q })).map_err(unreached)?; let code = r.status().as_u16(); let v = r.body_mut().with_config().limit(120 << 20).read_json::<Value>().map_err(|_| Trouble::new(How::Failed, "The answer was cut off or made no sense.")); match code { 429 | 502 | 503 if go < 2 => { last = (code, v.unwrap_or(Value::Null)); thread::sleep(self.patience * 4); } 200 => return Ok((200, v?)), c => return Ok((c, v.unwrap_or(Value::Null))) } } Ok(last)
     }
     pub fn arm(&self, path: &str) -> Answer<Value> { self.list(ARM, &self.arm, path, None) }
     /// One thing as it is right now, from the service that looks after it. The search index can be a minute behind.

@@ -26,7 +26,7 @@ impl RuneCloud {
     fn job_at(&self) -> Option<&Job> { let s = self.running.sel.as_ref()?; self.running.jobs.iter().find(|j| j.id == *s) }
     fn job_mut(&mut self) -> Option<&mut Job> { let s = self.running.sel.clone()?; self.running.jobs.iter_mut().find(|j| j.id == s) }
     fn keep_jobs(&self, w: &mut Window, cx: &mut Context<Self>) -> bool { match keep::keep_jobs(&self.running.jobs) { Ok(()) => true, Err(e) => { w.push_notification(Notification::error(e), cx); false } } }
-    fn sub_named(&self, id: &str) -> String { self.inv.subs.iter().find(|s| s.id.eq_ignore_ascii_case(id)).map(|s| s.name.clone()).or_else(|| /* One in another tenant isn't in the inventory. */ self.running.jobs.iter().filter_map(|j| j.cross.as_ref()).flat_map(|c| &c.treks).find(|t| t.to.sub.eq_ignore_ascii_case(id)).map(|t| t.to.sub_name.clone())).unwrap_or(id.into()) }
+    pub(super) fn sub_named(&self, id: &str) -> String { self.inv.subs.iter().find(|s| s.id.eq_ignore_ascii_case(id)).map(|s| s.name.clone()).or_else(|| /* One in another tenant isn't in the inventory. */ self.running.jobs.iter().filter_map(|j| j.cross.as_ref()).flat_map(|c| &c.treks).find(|t| t.to.sub.eq_ignore_ascii_case(id)).map(|t| t.to.sub_name.clone())).unwrap_or(id.into()) }
     fn sub_names(&self, j: &Job) -> Vec<String> { j.subs.iter().map(|s| self.sub_named(s)).collect() }
     pub(super) fn is_running(&self) -> bool { self.running.going.is_some() }
     fn see_job(&mut self, id: String, w: &mut Window, cx: &mut Context<Self>) { let r = &mut self.running; r.sel = Some(id); r.fresh = None; r.bad = None; r.open.clear(); self.fill(w, cx); cx.notify(); }
