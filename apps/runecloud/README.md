@@ -527,7 +527,32 @@ leave out backups, traffic, networks and any discount you have. Room in your lim
 size on the day.
 
 Machine names stay on your PC. Only sizes, disks and the region go out, to Azure's public price list. The plan is locked to your
-Windows account, and **Delete this plan** removes it. Nothing in VMware is changed, and nothing is moved.
+Windows account, and **Delete this plan** removes it. Planning changes nothing in VMware or Azure.
+
+### Moving them
+
+![Machines on their way to Azure, with the next step picked for two of them](docs/haul.webp)
+
+**Move them** brings the machines over with Microsoft's own migration service (Azure Migrate, which newer pages call Azure
+Catalyst). RuneCloud finds it in your vaults and plans one step at a time:
+
+1. **Start copying** a wave to the network and resource group you pick. The machines keep running.
+2. **Test** a copy in Azure, in a network that's joined to nothing.
+3. **Clean up the test.**
+4. **Cut over.** The old machine is shut down in vCenter, the last of its data is copied, and the new one starts.
+5. **Finish**, which throws the copies away. The old machine stays in vCenter, switched off.
+
+Each step is a change of its own under **Changes**, with a change request to export and its own approval. Nothing is shut down
+because an earlier step was approved. If a machine changed after you approved, the approval lapses. Where each one has got to is
+read from Azure, so you can close RuneCloud and look again later.
+
+Before the first one:
+
+- Make a migration project in the Azure portal, and have its appliance started in vCenter. Its account there has to be able to
+  make snapshots and shut machines down. RuneCloud never sees that account.
+- Start one machine from the portal. That makes the storage and the policy that the service needs.
+- Your own sign-in needs to be able to change the vault and to make machines in the group they go to.
+- **Try the whole way with one machine that doesn't matter.** This has only been tested against made-up data so far.
 
 ## Reports
 

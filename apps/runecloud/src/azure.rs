@@ -156,6 +156,21 @@ impl Az {
         let l = id.to_lowercase(); let good = l.starts_with('/') && !l.contains("..") && !l.contains(['?', '#', '%']) && l.rsplit_once("/providers/microsoft.authorization/roleassignments/").is_some_and(|(_, g)| g.len() == 36 && g.chars().all(|c| c.is_ascii_hexdigit() || c == '-')); if !good { return Err(Trouble::new(How::Failed, "That isn't the ID of a role someone was given.")); }
         let url = format!("{}{id}?api-version=2022-04-01", self.arm); let tries = if how == "GET" { 4 } else { 1 }; let mut last = Trouble::new(How::Failed, "Azure kept saying it was busy."); for go in 0..tries { let auth = format!("Bearer {}", self.token(ARM)?); let r = match how { "GET" => self.a.get(&url).header("Authorization", auth).call(), "DELETE" => self.a.delete(&url).header("Authorization", auth).call(), _ => self.a.put(&url).header("Authorization", auth).send_json(body.unwrap_or(&Value::Null)) }; let mut r = r.map_err(unreached)?; let c = r.status().as_u16(); let v: Value = r.body_mut().with_config().limit(4 << 20).read_json().unwrap_or(Value::Null); if how == "GET" && (c == 429 || c >= 500) { last = refused(c, &v); if go + 1 < tries { self.pause(); } continue; } return Ok((c, v)); } Err(last)
     }
+    /// Something in the migration service. None only when Azure says that it isn't there.
+    pub fn haul_get(&self, id: &str, ver: &str) -> Result<Option<Value>, Trouble> {
+        let url = format!("{}{id}?api-version={ver}", self.arm); let mut last = Trouble::new(How::Failed, "Azure kept saying it was busy."); for go in 0..4 {
+            let auth = format!("Bearer {}", self.token(ARM)?); let mut r = self.a.get(&url).header("Authorization", auth).call().map_err(unreached)?; let c = r.status().as_u16(); let v: Result<Value, _> = r.body_mut().with_config().limit(20 << 20).read_json();
+            match (c, v) { (200, Ok(v)) if v["properties"].is_object() => return Ok(Some(v)), (200, _) => return Err(Trouble::new(How::Failed, "The answer made no sense.")), (404, _) => return Ok(None), (c, v) if c == 429 || c >= 500 => { last = refused(c, &v.unwrap_or(Value::Null)); if go < 3 { self.pause(); } } (c, v) => return Err(refused(c, &v.unwrap_or(Value::Null))) }
+        } Err(last)
+    }
+    /// Asks the migration service to do something to one machine. Asked for once and never again, so nothing is started twice.
+    /// Gives the job to follow, if Azure named one. An error says whether it may have begun anyway.
+    pub fn haul_send(&self, how: &str, id: &str, what: &str, body: Option<&Value>) -> Result<String, (bool, String)> {
+        let l = id.to_lowercase(); let good = l.starts_with("/subscriptions/") && !l.contains("..") && !l.contains(['?', '#', '%']) && l.split_once("/replicationmigrationitems/").is_some_and(|(_, n)| !n.is_empty() && !n.contains('/')) && ["", "/testMigrate", "/testMigrateCleanup", "/migrate"].contains(&what); if !good { return Err((false, "That isn't something the migration service looks after.".into())); }
+        let auth = format!("Bearer {}", self.token(ARM).map_err(|t| (false, t.why))?); let url = format!("{}{id}{what}?api-version={}", self.arm, crate::haul::VER); let none = json!({}); let b = body.unwrap_or(&none); let r = match how { "PUT" => self.a.put(&url).header("Authorization", auth).send_json(b), "DELETE" => self.a.delete(&url).header("Authorization", auth).call(), _ => self.a.post(&url).header("Authorization", auth).send_json(b) };
+        let mut r = r.map_err(|e| (true, unreached(e).why))?; let c = r.status().as_u16(); let job = ["location", "azure-asyncoperation"].iter().filter_map(|k| r.headers().get(*k)?.to_str().ok()).find_map(|h| { let mut w = h.split(['/', '?']); w.find(|w| w.eq_ignore_ascii_case("replicationJobs"))?; w.next().map(String::from) }).unwrap_or_default();
+        if (200..300).contains(&c) { return Ok(job); } let v: Value = r.body_mut().with_config().limit(4 << 20).read_json().unwrap_or(Value::Null); let t = refused(c, &v); Err((c >= 500, t.why))
+    }
     /// A moment for Azure to catch up with itself.
     pub fn pause(&self) { thread::sleep(if self.vaults.is_some() { self.patience } else { Duration::from_secs(3) }); }
     /// When someone last changed something in a subscription, between two times. Azure keeps 90 days.
