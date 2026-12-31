@@ -15,7 +15,7 @@ pub mod palo;
 pub mod paper;
 pub mod plan;
 pub mod price;
-pub mod recover; pub mod relo; pub mod haul;
+pub mod recover; pub mod relo; pub mod haul; pub mod lift; pub mod prep;
 pub mod safety;
 pub mod trim;
 pub mod report;

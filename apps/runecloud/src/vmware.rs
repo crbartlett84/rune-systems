@@ -1,4 +1,4 @@
-//! Reads machines from vCenter, or from one ESXi host, through VMware's own web service. It only ever reads.
+//! Reads machines from vCenter, or from one ESXi host, through VMware's own web service. It only reads. The one thing that is ever put there is in lift.rs.
 //!
 //! Many of these use a certificate they made themselves. Then the person is shown its fingerprint first, and the
 //! password only goes out over a connection that has that exact certificate.
@@ -13,12 +13,12 @@ use std::{collections::{BTreeMap, BTreeSet, HashMap}, io::{Read, Write}, net::{T
 impl std::fmt::Debug for Login { fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { write!(f, "Login({}, {})", self.address, self.user) } }
 #[derive(Debug, Clone, PartialEq)] pub enum Trouble { /** Windows doesn't trust the certificate. Its fingerprint, and whether another one was trusted before. */ Unknown(String, bool), Said(String), Stopped }
 impl From<String> for Trouble { fn from(s: String) -> Self { Trouble::Said(s) } } impl From<&str> for Trouble { fn from(s: &str) -> Self { Trouble::Said(s.into()) } }
-type Res<T> = Result<T, Trouble>;
+pub(crate) type Res<T> = Result<T, Trouble>;
 
-trait Line: Read + Write + Send {} impl<T: Read + Write + Send> Line for T {}
+pub(crate) trait Line: Read + Write + Send {} impl<T: Read + Write + Send> Line for T {}
 const MOST: usize = 200 << 20;
 pub struct Vc { pub(crate) kind: &'static str, host: String, port: u16, plain: bool, print: Option<String>, line: Option<Box<dyn Line>>, cookie: String, service: BTreeMap<String, String>, pub name: String, pub center: bool }
-fn xml(s: &str) -> String { s.chars().filter(|c| !c.is_control() || *c == '\t').collect::<String>().replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;") }
+pub(crate) fn xml(s: &str) -> String { s.chars().filter(|c| !c.is_control() || *c == '\t').collect::<String>().replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;") }
 pub fn fingerprint(der: &[u8]) -> String { Sha256::digest(der).iter().map(|b| format!("{b:02X}")).collect::<Vec<_>>().join(":") }
 
 impl Vc {
@@ -30,6 +30,9 @@ impl Vc {
     }
     /// Tests only, on this PC and without a certificate.
     #[cfg(any(test, feature = "pretend"))] pub fn pretend(port: u16) -> Self { Self { plain: true, ..Self::new(&format!("127.0.0.1:{port}"), None).unwrap() } }
+    pub(crate) fn host(&self) -> (&str, bool, u16) { (&self.host, self.plain, self.port) }
+    /// The certificate someone checked, if Windows doesn't trust this one.
+    pub(crate) fn trusted(&self) -> Option<&String> { self.print.as_ref() }
     fn connect(&self) -> Res<Box<dyn Line>> {
         let far = |e: std::io::Error| Trouble::Said(format!("{} couldn't be reached: {e}. Check the address, and that this PC can get to it.", self.host)); let tcp = || -> Res<TcpStream> { let l: Vec<_> = (self.host.as_str(), self.port).to_socket_addrs().map_err(far)?.collect(); let mut last = None; for a in l { match TcpStream::connect_timeout(&a, Duration::from_secs(10)) { Ok(s) => { s.set_read_timeout(Some(Duration::from_secs(120))).ok(); s.set_write_timeout(Some(Duration::from_secs(30))).ok(); return Ok(s); } Err(e) => last = Some(e) } } Err(last.map_or("That address has no machine behind it.".into(), far)) };
         if self.plain { return Ok(Box::new(tcp()?)); } let bad = |e: String| Trouble::Said(format!("{} doesn't offer a secure connection that Windows can use: {e}", self.host));
@@ -53,21 +56,22 @@ impl Vc {
             else if let Some(n) = get("content-length").and_then(|n| n.parse::<usize>().ok()) { if n > MOST { return Err(big()); } while b.len() < n { if more(&mut b).map_err(|e| (false, cut(e)))? == 0 { return Err(not()); } } b.truncate(n); b } else { loop { if b.len() > MOST { return Err(big()); } if more(&mut b).map_err(|e| (false, cut(e)))? == 0 { break; } } self.line = None; b };
         if get("connection").is_some_and(|c| c.eq_ignore_ascii_case("close")) { self.line = None; } for l in h.lines() { if let Some((k, v)) = l.split_once(':') && k.trim().eq_ignore_ascii_case("set-cookie") && v.trim().starts_with("vmware_soap_session=") { self.cookie = v.trim().split(';').next().unwrap_or("").into(); } } Ok((code, String::from_utf8_lossy(&out).into_owned()))
     }
-    fn call(&mut self, what: &str, inner: &str) -> Res<String> {
+    pub(crate) fn call(&mut self, what: &str, inner: &str) -> Res<String> {
         let body = format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?><soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\"><soapenv:Body><{what} xmlns=\"urn:vim25\">{inner}</{what}></soapenv:Body></soapenv:Envelope>");
-        // A line that was left open may have been closed at the other end. Everything but signing in can be asked again.
-        let r = match self.once(&body) { Err((true, _)) if what != "Login" => { self.line = None; self.once(&body) } r => r }; let (code, t) = r.map_err(|e| { self.line = None; e.1 })?; crate::logs::say(if code == 200 { crate::logs::Level::Info } else { crate::logs::Level::Warn }, "web", &format!("vCenter {what} answered {code}")); if code == 200 { return Ok(t); }
+        // A line that was left open may have been closed at the other end. Everything can be asked again, except signing in and what changes something.
+        // What changes something goes over a new line, so a closed one can't leave it unknown whether it arrived.
+        let changes = ["ImportVApp", "PowerOnVM_Task", "ReconfigVM_Task"].contains(&what); if changes { self.line = None; } let r = match self.once(&body) { Err((true, _)) if !changes && what != "Login" => { self.line = None; self.once(&body) } r => r }; let (code, t) = r.map_err(|e| { self.line = None; e.1 })?; crate::logs::say(if code == 200 { crate::logs::Level::Info } else { crate::logs::Level::Warn }, "web", &format!("vCenter {what} answered {code}")); if code == 200 { return Ok(t); }
         let d = Document::parse(&t).ok(); let fault = d.as_ref().and_then(|d| d.descendants().find(|n| n.tag_name().name() == "Fault")); let Some(f) = fault else { return Err(if code == 404 { "That address answered, but not like vCenter.".into() } else { Trouble::Said(format!("vCenter answered with error {code}.")) }) }; let kind = f.descendants().find(|n| n.tag_name().name() == "detail").and_then(|d| d.children().find(|c| c.is_element())).map_or("", |c| c.tag_name().name()).to_string(); let said: String = f.descendants().find(|n| n.tag_name().name() == "faultstring").and_then(|n| n.text()).unwrap_or("").trim().chars().take(200).collect();
         Err(match kind.trim_end_matches("Fault") { "InvalidLogin" => "vCenter didn't accept that name and password. RuneCloud won't try again by itself, so the account doesn't get locked. An account that signs in through another service, like Entra, can't be used here.".into(), "NoPermission" => "That account isn't allowed to read this. Give it the Read-only role on the vCenter itself, passed down to everything in it.".into(), "NotAuthenticated" => "vCenter signed RuneCloud out. Try again.".into(), _ => Trouble::Said(if said.is_empty() { format!("vCenter refused, with error {code}.") } else { format!("vCenter refused. It said: {said}") }) })
     }
-    fn me(&self, k: &str, tag: &str) -> Res<String> { let v = self.service.get(k).ok_or("That address answered, but not like vCenter.")?; Ok(format!("<{tag} type=\"{}\">{}</{tag}>", xml(v.split_once(' ').unwrap_or(("", "")).0), xml(v.split_once(' ').unwrap_or(("", v)).1))) }
+    pub(crate) fn me(&self, k: &str, tag: &str) -> Res<String> { let v = self.service.get(k).ok_or("That address answered, but not like vCenter.")?; Ok(format!("<{tag} type=\"{}\">{}</{tag}>", xml(v.split_once(' ').unwrap_or(("", "")).0), xml(v.split_once(' ').unwrap_or(("", v)).1))) }
     pub fn sign_in(&mut self, user: &str, secret: &str) -> Res<()> {
         let t = self.call("RetrieveServiceContent", "<_this type=\"ServiceInstance\">ServiceInstance</_this>")?; let d = Document::parse(&t).map_err(|_| "That address answered, but not like vCenter.")?; let r = d.descendants().find(|n| n.tag_name().name() == "returnval").ok_or("That address answered, but not like vCenter.")?; for c in r.children().filter(|c| c.is_element()) { if let Some(k) = c.attribute("type") { self.service.insert(c.tag_name().name().into(), format!("{k} {}", c.text().unwrap_or(""))); } }
         let about = r.children().find(|c| c.tag_name().name() == "about"); let a = |k: &str| about.and_then(|a| kid(a, k)).unwrap_or("").to_string(); self.center = a("apiType") == "VirtualCenter"; self.name = a("fullName"); let m = self.me("sessionManager", "_this")?; self.call("Login", &format!("{m}<userName>{}</userName><password>{}</password>", xml(user), xml(secret))).map(|_| ())
     }
     pub fn sign_out(&mut self) { if let Ok(m) = self.me("sessionManager", "_this") { self.call("Logout", &m).ok(); } self.cookie.clear(); self.line = None; }
     /// Everything of a kind, with some of its properties.
-    fn all(&mut self, kind: &str, props: &[&str], stop: &AtomicBool, say: &dyn Fn(usize), take: &mut dyn FnMut(&str, HashMap<&str, Node>, bool)) -> Res<()> {
+    pub(crate) fn all(&mut self, kind: &str, props: &[&str], stop: &AtomicBool, say: &dyn Fn(usize), take: &mut dyn FnMut(&str, HashMap<&str, Node>, bool)) -> Res<()> {
         let t = self.call("CreateContainerView", &format!("{}{}<type>{kind}</type><recursive>true</recursive>", self.me("viewManager", "_this")?, self.me("rootFolder", "container")?))?; let view = Document::parse(&t).ok().and_then(|d| Some(d.descendants().find(|n| n.tag_name().name() == "returnval")?.text()?.to_string())).ok_or("vCenter's answer made no sense.")?; let pc = self.me("propertyCollector", "_this")?; let mut n = 0;
         let mut t = self.call("RetrievePropertiesEx", &format!("{pc}<specSet><propSet><type>{kind}</type>{}</propSet><objectSet><obj type=\"ContainerView\">{v}</obj><skip>true</skip><selectSet xsi:type=\"TraversalSpec\"><name>v</name><type>ContainerView</type><path>view</path><skip>false</skip></selectSet></objectSet></specSet><options><maxObjects>100</maxObjects></options>", props.iter().map(|p| format!("<pathSet>{p}</pathSet>")).collect::<String>(), v = xml(&view)))?;
         loop { let d = Document::parse_with_options(&t, roxmltree::ParsingOptions { nodes_limit: 20_000_000, ..Default::default() }).map_err(|_| "vCenter's answer made no sense.")?; let r = d.descendants().find(|x| x.tag_name().name() == "returnval"); let Some(r) = r else { break }; for o in r.children().filter(|c| c.tag_name().name() == "objects") { let id = kid(o, "obj").unwrap_or(""); let p = o.children().filter(|c| c.tag_name().name() == "propSet").filter_map(|p| Some((kid(p, "name")?, p.children().find(|c| c.tag_name().name() == "val")?))).collect(); let hidden = o.children().any(|c| c.tag_name().name() == "missingSet"); take(id, p, hidden); n += 1; } say(n);
@@ -100,7 +104,7 @@ impl Vc {
         o.vms.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()).then(a.key.cmp(&b.key))); Ok(o)
     }
 }
-fn kid<'a>(n: Node<'a, '_>, k: &str) -> Option<&'a str> { n.children().find(|c| c.tag_name().name() == k)?.text() }
-fn text(p: &HashMap<&str, Node>, k: &str) -> String { p.get(k).and_then(|n| n.text()).unwrap_or("").to_string() }
+pub(crate) fn kid<'a>(n: Node<'a, '_>, k: &str) -> Option<&'a str> { n.children().find(|c| c.tag_name().name() == k)?.text() }
+pub(crate) fn text(p: &HashMap<&str, Node>, k: &str) -> String { p.get(k).and_then(|n| n.text()).unwrap_or("").to_string() }
 /// Signs in, reads and signs out again, however it went.
 pub fn gather(mut z: Vc, user: &str, secret: &str, stop: &AtomicBool, say: &dyn Fn(String)) -> Res<Plan> { say("Connecting.".into()); z.sign_in(user, secret)?; let r = z.read(stop, say); z.sign_out(); r }

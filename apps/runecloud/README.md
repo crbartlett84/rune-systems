@@ -546,13 +546,33 @@ Each step is a change of its own under **Changes**, with a change request to exp
 because an earlier step was approved. If a machine changed after you approved, the approval lapses. Where each one has got to is
 read from Azure, so you can close RuneCloud and look again later.
 
-Before the first one:
+While machines are on their way, that page shows how far each copy is, when it last caught up, what the service did, and
+whether the appliance is connected. It looks again every minute. **Pause**, **Resume** and **Copy again from scratch** happen
+right away, after a yes, because they don't touch the machine itself.
 
-- Make a migration project in the Azure portal, and have its appliance started in vCenter. Its account there has to be able to
-  make snapshots and shut machines down. RuneCloud never sees that account.
-- Start one machine from the portal. That makes the storage and the policy that the service needs.
-- Your own sign-in needs to be able to change the vault and to make machines in the group they go to.
-- **Try the whole way with one machine that doesn't matter.** This has only been tested against made-up data so far.
+### Getting ready
+
+![The eight steps before the first machine can be copied, with the first one open](docs/ready.webp)
+
+**Setup**, then **Get ready to migrate**, goes through what has to be there first and shows what's done:
+
+| Step | Who does it |
+| --- | --- |
+| Make a migration project | RuneCloud, as a change you approve |
+| Make an account in vCenter for the appliance | Your VMware admin. There's a list of the rights it needs, and a PowerCLI script |
+| Get the project key | You, in the Azure portal. Microsoft doesn't give it out anywhere else |
+| Fetch the appliance | RuneCloud. It checks the file against the sum on Microsoft's page, and doesn't use one that's different |
+| Put it in vCenter | RuneCloud, as a change you approve, or your VMware admin |
+| Set it up on its own page | You: signing in to Azure, VMware's disk toolkit, and the account |
+| Let it find your machines | It does this by itself |
+| Set it up to copy | RuneCloud, as a change you approve: storage, access to it, a policy, and the region |
+
+Putting the appliance in vCenter is the only thing RuneCloud ever changes in VMware. It makes one new machine. The sign-in for
+that is separate from the one that reads, and it's forgotten when RuneCloud closes. This PC has to be able to reach the ESXi
+host on port 443, not only vCenter.
+
+**Try the whole way with one machine that doesn't matter.** The Azure and VMware parts have only been
+tested against made-up data so far.
 
 ## Reports
 

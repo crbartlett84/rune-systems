@@ -7095,7 +7095,7 @@ dependencies = [
 
 [[package]]
 name = "runecloud"
-version = "0.31.0"
+version = "0.32.0"
 dependencies = [
  "alacritty_terminal",
  "embed-resource",
@@ -7110,6 +7110,7 @@ dependencies = [
  "rune-ui",
  "serde",
  "serde_json",
+ "sha1",
  "sha2",
  "ureq",
  "windows 0.62.2",
