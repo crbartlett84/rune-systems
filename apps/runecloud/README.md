@@ -439,6 +439,35 @@ It doesn't take off locks, register services, undo peerings or give access again
 
 **Backups** lists every virtual machine and storage account, and whether Azure Backup looks after it. It can't see other backup products, or vaults you can't read.
 
+### Another tenant
+
+![Two machines on their way to another tenant: one runs there already, the other is copied and ready to go over](docs/across.webp)
+
+Azure can't move anything from one tenant to another. **Another tenant** takes virtual machines there by copying their disks.
+It needs no agents, no appliance and no network between the two, only a sign-in for each that can make disks and machines.
+
+1. **Pick what goes and where.** RuneCloud lists the subscriptions the Azure CLI can get into, in every tenant you're signed in
+   to. **Sign in to another tenant** adds one, and leaves the Azure CLI on the subscription it was on.
+2. **Try it out first**, if you like. That makes a second machine there from a copy. The real one isn't touched.
+3. **Copy it.** RuneCloud makes snapshots, and Azure copies them to new disks in the other tenant. The machine keeps running.
+   Only the parts with something in them are copied. If it stops halfway, it goes on from there.
+4. **Take it over**, within two weeks. What changed is copied while the machine runs. Then it's switched off, the last bit is
+   copied, and the new one starts. If the new one can't be made, the old one is switched on again.
+5. **Clear up.** RuneCloud only deletes what it made for this and still carries its tag. The old machine stays, switched off.
+
+Each step is a change of its own, that you read and approve under Changes.
+
+The data goes from Azure to Azure, never through your PC, but the PC has to stay on to say what to copy. While it copies, Azure
+keeps secret addresses open that can read the snapshots and write the new disks. RuneCloud never writes those in its logs, and
+closes them when it's done.
+
+It doesn't take addresses, load balancers, firewall rules, extensions, backups, access or managed identities along, and says which
+of those each machine has. The new machine starts without Trusted Launch. It turns away machines with Azure Disk Encryption, shared
+disks, Ultra or Premium SSD v2 disks, confidential machines, and ones from the marketplace with their maker's own terms.
+
+When a whole subscription goes, handing the subscription itself over is usually better, and RuneCloud links to Microsoft's steps.
+So far this has only been tried on a made-up Azure, so begin with a trial of a machine that doesn't matter.
+
 ### Recovery
 
 ![If canadacentral went down: what only Microsoft could switch over, what can be restored, and why](docs/recovery.webp)
@@ -684,7 +713,7 @@ Neither holds sign-ins, keys, secret values, what's in a file, or what was said 
 
 ## What it leaves on the PC
 
-The last inventory, who has access if you've read that, a snapshot of each day, the owners you set, changes you've planned and run, costs and repos read, your settings, the blind spots you know about, an AI key if you gave one, the rules of firewalls you've added and any key you chose to keep, what Watch has mentioned, and the change log, in `%APPDATA%\Rune Systems\RuneCloud`, locked to your
+The last inventory, who has access if you've read that, a snapshot of each day, the owners you set, changes you've planned and run, machines on their way to another tenant with the addresses their new disks are written through, costs and repos read, your settings, the blind spots you know about, an AI key if you gave one, the rules of firewalls you've added and any key you chose to keep, what Watch has mentioned, and the change log, in `%APPDATA%\Rune Systems\RuneCloud`, locked to your
 Windows account. Sign-ins stay with the Azure CLI and the GitHub CLI, apart from ones you ask it to remember. It asks key vaults for names and dates, never values. Turning Watch on adds a Start menu shortcut, because Windows only shows notifications from programs that have one.
 
 Free and open source under the GPL v3.

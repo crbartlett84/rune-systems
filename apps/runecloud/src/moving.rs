@@ -4,9 +4,10 @@ use cloud::moves::{self, Backup, Checked, Level as How2, Look, Room, State as Ke
 use cloud::{recover::{self, Fate, Item}, report::Kind as Report};
 use std::sync::atomic::{AtomicBool, Ordering};
 
-#[derive(Clone, Copy, PartialEq)] enum Tab { Move, Backups, Recovery, Room }
+#[derive(Clone, Copy, PartialEq)] enum Tab { Move, Across, Backups, Recovery, Room }
 pub struct Moving { tab: Tab, /** The region that went down, and what that would mean. */ down: Option<String>, falls: Vec<Item>, folded: HashSet<&'static str>, from: Option<String>, look: Look, backs: Vec<Backup>, all_good: bool, filter: Entity<InputState>, want: Entity<InputState>, place: Option<String>, room_sub: Option<String>, checking: bool, rooming: bool, asking: Option<i64>, /** Getting a move ready to approve. */ taking: Option<Arc<Mutex<String>>>, stop: Arc<AtomicBool>, bad: Option<String>, run: usize, _subs: Vec<Subscription> }
 impl Moving {
+    pub(super) fn on_across(&mut self) { self.tab = Tab::Across; }
     pub fn new(w: &mut Window, cx: &mut Context<RuneCloud>) -> Self {
         let filter = cx.new(|cx| InputState::new(w, cx).placeholder("Find a resource group")); let want = cx.new(|cx| InputState::new(w, cx).placeholder("Machines to make room for, like 3 Standard_D4s_v5, 1 Standard_E8s_v5"));
         let _subs = vec![cx.subscribe_in(&filter, w, |_: &mut RuneCloud, _, e: &InputEvent, _, cx| if let InputEvent::Change = e { cx.notify(); }), cx.subscribe_in(&want, w, |a: &mut RuneCloud, _, e: &InputEvent, w, cx| match e { InputEvent::Change => cx.notify(), InputEvent::PressEnter { .. } => a.read_room(w, cx), _ => {} })];
@@ -53,8 +54,8 @@ impl RuneCloud {
 
     pub(super) fn move_page(&self, cx: &mut Context<Self>) -> AnyElement {
         if self.inv.at == 0 { return self.home(cx); } let k = &self.moving; let n = self.unbacked(); let tab = |t: Tab, id: &'static str, l: String, tip: &'static str, cx: &mut Context<Self>| chip(id, l, k.tab == t, VOLT, tip, cx.listener(move |a, _, _, cx| { a.moving.tab = t; cx.notify(); })).into_any_element();
-        let tabs = h_flex().w_full().gap(px(7.)).child(tab(Tab::Move, "tab-move", "Move things".into(), "To another subscription or resource group", cx)).child(tab(Tab::Backups, "tab-backups", if n > 0 { format!("Backups, {n} to look at") } else { "Backups".into() }, "What Azure Backup looks after, and what it doesn't", cx)).child(tab(Tab::Recovery, "tab-recovery", "Recovery".into(), "What would happen if a region went down", cx)).child(tab(Tab::Room, "tab-room", "Room".into(), "Whether a region has the quota", cx)).child(div().flex_1()).children(self.ask_about(Topic::Move, cx));
-        let c = v_flex().w_full().gap(px(10.)).child(tabs); match k.tab { Tab::Move => c.children(self.move_tab(cx)), Tab::Backups => c.children(self.backups_tab(cx)), Tab::Recovery => c.children(self.recovery_tab(cx)), Tab::Room => c.children(self.room_tab(cx)) }.into_any_element()
+        let tabs = h_flex().w_full().gap(px(7.)).child(tab(Tab::Move, "tab-move", "Move things".into(), "To another subscription or resource group", cx)).child(tab(Tab::Across, "tab-across", "Another tenant".into(), "Take machines to another tenant", cx)).child(tab(Tab::Backups, "tab-backups", if n > 0 { format!("Backups, {n} to look at") } else { "Backups".into() }, "What Azure Backup looks after, and what it doesn't", cx)).child(tab(Tab::Recovery, "tab-recovery", "Recovery".into(), "What would happen if a region went down", cx)).child(tab(Tab::Room, "tab-room", "Room".into(), "Whether a region has the quota", cx)).child(div().flex_1()).children(self.ask_about(Topic::Move, cx));
+        let c = v_flex().w_full().gap(px(10.)).child(tabs); match k.tab { Tab::Move => c.children(self.move_tab(cx)), Tab::Across => c.children(self.across_tab(cx)), Tab::Backups => c.children(self.backups_tab(cx)), Tab::Recovery => c.children(self.recovery_tab(cx)), Tab::Room => c.children(self.room_tab(cx)) }.into_any_element()
     }
     fn move_tab(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let (k, v, m) = (&self.moving, &self.inv, &self.inv.moving); let q = k.filter.read(cx).value().to_lowercase(); let of = |s: &str| v.groups.iter().filter(|g| g.sub == s).collect::<Vec<&Thing>>(); let many = v.groups.len() > 12;

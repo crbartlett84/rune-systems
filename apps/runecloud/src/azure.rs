@@ -35,6 +35,14 @@ pub fn sign_in(tenant: &str) -> Result<(), String> {
     match c.status() { Ok(s) if s.success() => Ok(()), Ok(_) => Err("The sign-in was closed or didn't work.".into()), Err(e) => Err(e.to_string()) }
 }
 
+/// A subscription the Azure CLI can get into, in any tenant it's signed in to.
+#[derive(Debug, Clone, Default, PartialEq)] pub struct Side { pub sub: String, pub name: String, pub tenant: String, pub tenant_name: String, pub who: String }
+pub fn sides() -> Result<Vec<Side>, String> { Ok(sided(&az(&["account", "list", "--all"])?)) }
+pub fn sided(v: &Value) -> Vec<Side> { let t = |v: &Value| v.as_str().unwrap_or("").to_string(); let mut o: Vec<Side> = v.as_array().into_iter().flatten().filter(|s| s["state"] == "Enabled" && s["environmentName"].as_str().is_none_or(|e| e == "AzureCloud") && s["id"] != s["tenantId"]).map(|s| Side { sub: t(&s["id"]), name: t(&s["name"]), tenant: t(&s["tenantId"]), tenant_name: [&s["tenantDisplayName"], &s["tenantDefaultDomain"]].into_iter().find_map(|n| n.as_str().filter(|n| !n.is_empty())).unwrap_or("").into(), who: t(&s["user"]["name"]) }).collect(); o.sort_by_key(|s| (s.tenant.clone(), s.name.to_lowercase())); o }
+/// Signs in to a second tenant, and leaves the Azure CLI on the subscription it was on.
+pub fn sign_in_also(tenant: &str) -> Result<(), String> { let was = az(&["account", "show"])?["id"].as_str().unwrap_or("").to_string(); let r = sign_in(tenant); if !was.is_empty() { az_quiet(&["account", "set", "--subscription", &was])?; } r }
+fn az_quiet(a: &[&str]) -> Result<(), String> { let mut c = tools::command(Kind::Azure).ok_or(NO_CLI)?; let o = c.args(a).output().map_err(|e| e.to_string())?; if o.status.success() { Ok(()) } else { Err(format!("You're signed in to the other tenant, but the Azure CLI couldn't go back to the subscription it was on. {}", String::from_utf8_lossy(&o.stderr).lines().next().unwrap_or(""))) } }
+
 /// Trusts what Windows trusts, follows no redirects, and gives up in the end.
 pub fn agent() -> Agent { agent_for(90, 120) }
 /// The same, for answers that take a while: how many seconds to wait for it to start, and to finish.
@@ -47,6 +55,8 @@ pub type Tokens = Box<dyn Fn(&str) -> Result<String, String> + Send + Sync>;
 pub struct Az { a: Agent, tokens: Tokens, held: Mutex<HashMap<String, (String, std::time::Instant)>>, pub arm: String, pub graph: String, /** Tests only: every vault lives here. */ pub vaults: Option<String>, patience: Duration }
 impl Az {
     pub fn new() -> Self { Self::with(Box::new(|r| az(&["account", "get-access-token", "--resource", r])?["accessToken"].as_str().map(String::from).ok_or_else(|| "The Azure CLI gave no token.".into()))) }
+    /// The same, for one subscription, with whichever sign-in the Azure CLI has for it. That can be in another tenant.
+    pub fn at(sub: &str) -> Self { let s = sub.to_string(); Self::with(Box::new(move |r| az(&["account", "get-access-token", "--resource", r, "--subscription", &s])?["accessToken"].as_str().map(String::from).ok_or_else(|| "The Azure CLI gave no token.".into()))) }
     pub fn with(tokens: Tokens) -> Self {
         let a = agent();
         Self { a, tokens, held: Mutex::default(), arm: ARM.into(), graph: GRAPH.into(), vaults: None, patience: Duration::from_secs(1) }
@@ -168,6 +178,17 @@ impl Az {
         let l = id.to_lowercase(); let kind = l.rsplit_once("/providers/").map(|x| x.1.split('/').enumerate().filter(|(n, _)| *n == 0 || n % 2 == 1).map(|x| x.1).collect::<Vec<_>>().join("/")).unwrap_or_default(); let good = l.starts_with("/subscriptions/") && !l.contains("..") && !l.contains(['?', '#', '%']) && ["microsoft.migrate/migrateprojects", "microsoft.migrate/migrateprojects/solutions", "microsoft.storage/storageaccounts", "microsoft.authorization/roleassignments", "microsoft.authorization/locks", "microsoft.recoveryservices/vaults/replicationpolicies", "microsoft.recoveryservices/vaults/replicationfabrics/replicationprotectioncontainers/replicationprotectioncontainermappings"].contains(&kind.as_str()); if !good { return Err((false, "That isn't something this step makes.".into())); }
         let auth = format!("Bearer {}", self.token(ARM).map_err(|t| (false, t.why))?); let mut r = self.a.put(format!("{}{id}?api-version={ver}", self.arm)).header("Authorization", auth).send_json(body).map_err(|e| (true, unreached(e).why))?; let c = r.status().as_u16(); if (200..300).contains(&c) { return Ok(()); } let v: Value = r.body_mut().with_config().limit(4 << 20).read_json().unwrap_or(Value::Null); if c == 409 && v["error"]["code"] == "RoleAssignmentExists" { return Ok(()); } Err((c >= 500, refused(c, &v).why))
     }
+    /// Makes, changes or deletes one thing that a move to another tenant needs. Only these kinds, and asked for once. Gives where to ask how it's doing, or `key ` and an opened disk's address when that comes straight away.
+    pub fn cross(&self, how: &str, id: &str, what: &str, ver: &str, body: Option<&Value>) -> Result<Option<String>, (bool, String)> {
+        let l = id.to_lowercase(); let p: Vec<&str> = l.split('/').collect(); let kind = if p.len() == 9 && p[1] == "subscriptions" && p[3] == "resourcegroups" && p[5] == "providers" && p.iter().skip(1).all(|x| !x.is_empty()) { format!("{}/{}", p[6], p[7]) } else { String::new() }; let clean = !l.contains("..") && !l.contains(['?', '#', '%', ' ']); let good = clean && match kind.as_str() { "microsoft.compute/disks" | "microsoft.compute/snapshots" => matches!((how, what), ("PUT" | "DELETE", "") | ("POST", "/beginGetAccess" | "/endGetAccess")), "microsoft.network/networkinterfaces" => matches!((how, what), ("PUT" | "DELETE", "")), "microsoft.compute/virtualmachines" => matches!((how, what), ("PUT" | "DELETE", "") | ("POST", "/deallocate" | "/start")), _ => false }; if !good { return Err((false, "That isn't something this step does.".into())); }
+        let auth = format!("Bearer {}", self.token(ARM).map_err(|t| (false, t.why))?); let url = format!("{}{id}{what}?api-version={ver}", self.arm); let none = json!({}); let b = body.unwrap_or(&none); let r = match how { "PUT" => self.a.put(&url).header("Authorization", auth).send_json(b), "DELETE" => self.a.delete(&url).header("Authorization", auth).call(), _ => self.a.post(&url).header("Authorization", auth).send_json(b) }; let mut r = r.map_err(|e| (true, unreached(e).why))?; let c = r.status().as_u16();
+        let go = ["azure-asyncoperation", "location"].iter().find_map(|k| r.headers().get(*k)?.to_str().ok()).filter(|h| h.starts_with(&format!("{}/", self.arm))).map(String::from); let v: Value = r.body_mut().with_config().limit(8 << 20).read_json().unwrap_or(Value::Null); if !(200..300).contains(&c) { return Err((c >= 500, refused(c, &v).why)); } if what == "/beginGetAccess" && c == 200 && let Some(s) = secret(&v) { return Ok(Some(format!("key {s}"))); } Ok(go)
+    }
+    /// Asks how something that was started is doing. None while it's still going.
+    pub fn crossed(&self, go: &str) -> Result<Option<Result<Value, String>>, Trouble> {
+        if !go.starts_with(&format!("{}/", self.arm)) { return Err(Trouble::new(How::Failed, "Azure's answer led somewhere else.")); } let mut r = self.a.get(go).header("Authorization", format!("Bearer {}", self.token(ARM)?)).call().map_err(unreached)?; let c = r.status().as_u16(); let v: Value = r.body_mut().with_config().limit(8 << 20).read_json().unwrap_or(Value::Null); if c == 202 { return Ok(None); } if c == 429 || c >= 500 { return Err(refused(c, &v)); }
+        if let Some(s) = v["status"].as_str() { return Ok(match s.to_lowercase().as_str() { "succeeded" => Some(Ok(v)), "failed" | "canceled" => Some(Err(v["error"]["message"].as_str().unwrap_or("Azure didn't say why.").chars().take(500).collect())), _ => None }); } Ok(Some(if (200..300).contains(&c) { Ok(v) } else { Err(refused(c, &v).why) }))
+    }
     /// Asks the migration service to do something to one machine. Asked for once and never again, so nothing is started twice.
     /// Gives the job to follow, if Azure named one. An error says whether it may have begun anyway.
     pub fn haul_send(&self, how: &str, id: &str, what: &str, body: Option<&Value>) -> Result<String, (bool, String)> {
@@ -233,7 +254,9 @@ pub fn unreached(e: ureq::Error) -> Trouble {
     }
 }
 /// What's between <tag> and </tag>, each time. Storage still answers in XML.
-fn between(s: &str, tag: &str) -> Vec<String> { let (a, b) = (format!("<{tag}>"), format!("</{tag}>")); s.split(&a).skip(1).filter_map(|x| Some(x.split_once(&b)?.0.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&amp;", "&"))).collect() }
+/// The address that lets someone read or write a disk, wherever Azure puts it in its answer.
+pub fn secret(v: &Value) -> Option<String> { [&v["accessSAS"], &v["properties"]["output"]["accessSAS"], &v["properties"]["accessSAS"], &v["output"]["accessSAS"]].into_iter().find_map(|s| s.as_str().map(String::from)) }
+pub(crate) fn between(s: &str, tag: &str) -> Vec<String> { let (a, b) = (format!("<{tag}>"), format!("</{tag}>")); s.split(&a).skip(1).filter_map(|x| Some(x.split_once(&b)?.0.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&amp;", "&"))).collect() }
 /// Azure's reasons, in plain words, with its own kept at the end.
 fn refused(code: u16, v: &Value) -> Trouble {
     let e = &v["error"]; let c = e["innererror"]["code"].as_str().or(e["code"].as_str()).unwrap_or(""); let said: String = e["message"].as_str().unwrap_or("").lines().next().unwrap_or("").chars().take(300).collect(); let tail = match (c.is_empty(), said.is_empty()) { (true, true) => format!(" (error {code})"), (false, true) => format!(" ({c})"), (_, false) => format!(" Azure's words: {said}") };
