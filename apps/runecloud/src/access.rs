@@ -34,7 +34,7 @@ pub fn power(perms: &Value) -> Option<Power> {
 }
 
 /// Asks several at once, and keeps the answers in order.
-fn many<A: Sync, B: Send>(l: &[A], stop: &AtomicBool, say: &(impl Fn(usize) + Sync), f: impl Fn(&A) -> B + Sync) -> Vec<Option<B>> { let next = Mutex::new((0usize, 0usize)); let out: Vec<Mutex<Option<B>>> = l.iter().map(|_| Mutex::new(None)).collect(); std::thread::scope(|s| { for _ in 0..6.min(l.len()) { s.spawn(|| loop { if stop.load(Ordering::Relaxed) { return; } let i = { let mut n = next.lock().unwrap(); n.0 += 1; n.0 - 1 }; if i >= l.len() { return; } let r = f(&l[i]); *out[i].lock().unwrap() = Some(r); let d = { let mut n = next.lock().unwrap(); n.1 += 1; n.1 }; say(d); }); } }); out.into_iter().map(|m| m.into_inner().unwrap()).collect() }
+pub(crate) fn many<A: Sync, B: Send>(l: &[A], stop: &AtomicBool, say: &(impl Fn(usize) + Sync), f: impl Fn(&A) -> B + Sync) -> Vec<Option<B>> { let next = Mutex::new((0usize, 0usize)); let out: Vec<Mutex<Option<B>>> = l.iter().map(|_| Mutex::new(None)).collect(); std::thread::scope(|s| { for _ in 0..6.min(l.len()) { s.spawn(|| loop { if stop.load(Ordering::Relaxed) { return; } let i = { let mut n = next.lock().unwrap(); n.0 += 1; n.0 - 1 }; if i >= l.len() { return; } let r = f(&l[i]); *out[i].lock().unwrap() = Some(r); let d = { let mut n = next.lock().unwrap(); n.1 += 1; n.1 }; say(d); }); } }); out.into_iter().map(|m| m.into_inner().unwrap()).collect() }
 const ENTRA: &str = "The Directory Readers role in Entra, or higher."; const READER: &str = "The Reader role there, or on a management group above it.";
 const HEADS: &str = "62e90394-69f5-4237-9190-012177145e10"; const DAYS: i64 = 90;
 fn ids(l: &[String]) -> String { l.iter().map(|i| format!("'{i}'")).collect::<Vec<_>>().join(",") }

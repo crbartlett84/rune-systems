@@ -213,6 +213,9 @@ impl Az {
     pub fn blobs(&self, account: &str, path: &str, tag: &str) -> Answer<String> {
         let mut all = vec![]; let mut mark = String::new(); for _ in 0..200 { let t = match self.blob(account, &format!("{path}{mark}")) { Ok(t) => t, Err(e) => return Answer::some(all, e) }; if !t.contains("<EnumerationResults") { return Answer::some(all, Trouble::new(How::Failed, "The answer had no list in it.")); } all.extend(between(&t, tag).iter().filter_map(|x| between(x, "Name").into_iter().next())); match between(&t, "NextMarker").into_iter().next().filter(|m| !m.is_empty()) { None => return Answer::got(all), Some(m) => mark = format!("&marker={}", crate::repos::coded(&m)) } } Answer::some(all, Trouble::new(How::Failed, "There were too many pages."))
     }
+    /// One thing from Azure or Entra, by its whole address.
+    pub fn one_of(&self, path: &str) -> Answer<Value> { match self.call(ARM, &format!("{}{path}", self.arm), None) { Ok(v) if v.is_object() => Answer::got(vec![v]), Ok(_) => Answer::no(Trouble::new(How::Failed, "The answer made no sense.")), Err(t) => Answer::no(t) } }
+    pub fn graph_one(&self, path: &str) -> Answer<Value> { match self.call(GRAPH, &format!("{}{path}", self.graph), None) { Ok(v) if v.is_object() => Answer::got(vec![v]), Ok(_) => Answer::no(Trouble::new(How::Failed, "The answer made no sense.")), Err(t) => Answer::no(t) } }
     pub fn graph(&self, path: &str) -> Answer<Value> { self.list(GRAPH, &self.graph, path, None) }
     /// Names and dates in a vault. The values are never asked for.
     pub fn vault(&self, uri: &str, kind: &str) -> Answer<Value> {

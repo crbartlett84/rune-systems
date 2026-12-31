@@ -26,7 +26,7 @@ Everything is in seven parts on the left: **Home**, **Explore**, **Security**, *
 The pages in a part are along its top. Ask, the terminal and Settings are at the top right.
 
 **What needs you**, on Home, is one short list: outages, urgent security findings, secrets about to end, things changed by hand,
-budgets that run over, changes waiting for approval and new blind spots. The **...** beside a line says it's done, puts it off for a
+budgets that run over, exceptions that end, changes waiting for approval and new blind spots. The **...** beside a line says it's done, puts it off for a
 day, a week or a month, or notes who has it. A line that changes comes back. This stays on your PC and tells nobody.
 
 ### Focus
@@ -34,7 +34,7 @@ day, a week or a month, or notes who has it. A line that changes comes back. Thi
 ![Home, showing only the payroll subscription: 36 of 94 resources, with its own list, costs and changes](docs/focus.webp)
 
 **Everything**, beside the name at the top, or Ctrl+Shift+F. A focus is a name for some subscriptions, resource groups or tags. While
-it's on, Today, Inventory, History, Blind spots, Security, Costs and Drift show only that part. Findings that aren't about one
+it's on, Today, Inventory, History, Blind spots, Findings, Compliance, Costs and Drift show only that part. Findings that aren't about one
 resource stay in, because they count everywhere. RuneCloud still reads and watches all of it, and Network, Access, Reports and every
 safety check go by all of it. Azure only gives costs by the day for a whole subscription, so a focus on part of one leaves those out.
 
@@ -138,6 +138,37 @@ so a short list can mean nothing is wrong, or that nobody is looking. A subscrip
 spot. Attack paths need the Defender CSPM plan.
 
 You need Reader or Security Reader. It doesn't cover Microsoft Sentinel, Defender XDR, or anything that isn't in Azure.
+
+## Compliance
+
+![Compliance at Contoso: CIS Azure Foundations by RuneCloud, two standards by Defender, and one subscription being excused from a check, with a reason and an end](docs/compliance.webp)
+
+Ctrl+Shift+G. How your Azure stands against the standards an auditor asks about, side by side. It reads when you ask it to, then
+about once a day, and changes nothing.
+
+- **CIS Azure Foundations 6.0.0** is checked by RuneCloud, from settings it reads. The numbers are CIS's and the words are
+  RuneCloud's. It doesn't come from CIS, so keep the benchmark itself next to it for an audit. Checks of what you have none of,
+  like Databricks, aren't counted.
+- **Everything else is Defender's own answer**: Microsoft's benchmark, which is on by itself, and any you switch on, like CIS, NIST
+  CSF, NIST 800-53, ISO 27001, SOC 2 or Canada's PBMM. Those need a paid Defender plan on the subscription. Switch them on in the
+  portal, in Defender for Cloud under Environment settings, then Security policies.
+
+| Result | What it means |
+|---|---|
+| **Met**, **Not met** | It was checked |
+| **Can't tell** | Something it needs couldn't be read. It's never called met |
+| **Check by hand** | Neither RuneCloud nor Defender can see it. It says where to look, and you can say what you found |
+| **Excused** | Someone gave a reason and an end date. It isn't counted as met |
+
+Open a check to see what's wrong with which resource. **Excuse it** covers one resource, and **Excuse all of it** the whole
+check. Both need a reason and last a year at most. When one ends, it counts as not met again, and it's on Today two weeks
+before. Something that's plainly wrong can be excused, but nobody can say it's met.
+
+What people say here stays on this PC, for one tenant at a time, and isn't sent to Defender. An exemption made in Defender
+shows as one. The **Scorecard** report has all of it for an auditor. Some checks also use what's read under Findings and Access.
+
+You need Reader, and Security Reader for Defender's part. Entra's security defaults need more than the Azure CLI usually has, so
+that one often can't be told.
 
 ## Network
 
@@ -714,7 +745,7 @@ tested against made-up data so far.
 
 ![The monthly summary: what it cost, where the month is heading, and what needs attention, with an opening written above it](docs/report.webp)
 
-Ctrl+E. Nine reports, each written for the person who'll read it. Save one as Word, or as a web page that opens offline and
+Ctrl+E. Thirteen reports, each written for the person who'll read it. Save one as Word, or as a web page that opens offline and
 prints. RuneCloud sends nothing to anyone.
 
 | Report | For | What's in it |
@@ -722,6 +753,7 @@ prints. RuneCloud sends nothing to anyone.
 | **Monthly summary** | The people you report to | What it cost and where the month is heading, what needs attention and what to do about it, and what's different since the month began |
 | **Savings** | Whoever pays, and each owner | What nothing seems to use, by owner, and about what it costs a month |
 | **Audit pack** | Auditors and security | Changes RuneCloud carried out and who approved them, changes made by hand, what's open to the internet, what Defender found, secrets that end, machines without a backup, and the audit log |
+| **Compliance scorecard** | Auditors, and whoever answers for security | How you stand on each standard and how that was up to three months ago, what's wrong, what's excused, by whom and until when, and what still needs a person |
 | **Change record** | The change board, afterwards | What was approved, what happened to each thing, and what the check afterwards found |
 | **Move readiness** | The people whose things move | Whether it would work, what to do first, and who to tell |
 | **Access review** | Whoever approves access, and auditors | What stands out, and everyone's access with room to decide and sign |
@@ -817,7 +849,7 @@ Neither holds sign-ins, keys, secret values, what's in a file, or what was said 
 
 ## What it leaves on the PC
 
-The last inventory, who has access if you've read that, a snapshot of each day, the owners you set, changes you've planned and run, machines on their way to another tenant with the addresses their new disks are written through, costs and repos read, your settings, the blind spots you know about, an AI key if you gave one, the rules of firewalls you've added and any key you chose to keep, what Watch has mentioned, and the change log, in `%APPDATA%\Rune Systems\RuneCloud`, locked to your
+The last inventory, who has access if you've read that, a snapshot of each day, the owners you set, what you said about compliance checks, changes you've planned and run, machines on their way to another tenant with the addresses their new disks are written through, costs and repos read, your settings, the blind spots you know about, an AI key if you gave one, the rules of firewalls you've added and any key you chose to keep, what Watch has mentioned, and the change log, in `%APPDATA%\Rune Systems\RuneCloud`, locked to your
 Windows account. Sign-ins stay with the Azure CLI and the GitHub CLI, apart from ones you ask it to remember. It asks key vaults for names and dates, never values. Turning Watch on adds a Start menu shortcut, because Windows only shows notifications from programs that have one.
 
 Free and open source under the GPL v3.
