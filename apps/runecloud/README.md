@@ -529,6 +529,12 @@ size on the day.
 Machine names stay on your PC. Only sizes, disks and the region go out, to Azure's public price list. The plan is locked to your
 Windows account, and **Delete this plan** removes it. Planning changes nothing in VMware or Azure.
 
+**Hyper-V** works too. Name a few hosts, one node of a cluster, or a Virtual Machine Manager server. RuneCloud asks through
+PowerShell remoting, as you or as another account, with [a script that only looks](src/hyperv.ps1). You get the same plan:
+what's in the way, sizes, costs and waves. Hosts you may not read, nodes that are down and disks that couldn't be opened are
+listed, not skipped. Hyper-V doesn't keep how busy machines have been, so they're sized by what they have now. RuneCloud
+doesn't carry out Hyper-V moves yet.
+
 ### Moving them
 
 ![Machines on their way to Azure, with the next step picked for two of them](docs/haul.webp)
