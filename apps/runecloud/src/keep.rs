@@ -32,6 +32,8 @@ pub fn office() -> Result<crate::office::Link, String> { Ok(load("office.dat")?.
 /// The migration being planned.
 pub fn hyperv() -> Result<(crate::vmware::Login, bool), String> { Ok(load("hyperv.dat")?.unwrap_or_default()) } pub fn keep_hyperv(l: &(crate::vmware::Login, bool)) -> Result<(), String> { save("hyperv.dat", l) }
 pub fn across() -> Result<Vec<crate::across::Trek>, String> { Ok(load("across.dat")?.unwrap_or_default()) } pub fn keep_across(l: &[crate::across::Trek]) -> Result<(), String> { save("across.dat", &l) }
+/// Designs being built, with how things routed before.
+pub fn cutovers() -> Result<Vec<crate::cutover::Build>, String> { Ok(load("cutover.dat")?.unwrap_or_default()) } pub fn keep_cutovers(l: &[crate::cutover::Build]) -> Result<(), String> { save("cutover.dat", &l) }
 pub fn prep() -> Result<crate::prep::Kept, String> { Ok(load("prepare.dat")?.unwrap_or_default()) } pub fn keep_prep(l: &crate::prep::Kept) -> Result<(), String> { save("prepare.dat", l) }
 pub fn trip() -> Result<Option<crate::migrate::Plan>, String> { Ok(load("migrate.dat")?.flatten()) } pub fn keep_trip(l: &Option<crate::migrate::Plan>) -> Result<(), String> { save("migrate.dat", l) }
 /// Who was asked about something unused, and what they said.

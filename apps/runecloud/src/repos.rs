@@ -126,7 +126,7 @@ fn sense(s: String) -> Result<Value, Trouble> { serde_json::from_str(&s).map_err
 /// Files worth opening.
 pub fn wanted(p: &str) -> bool { let l = p.to_lowercase(); let f = l.rsplit('/').next().unwrap_or(""); !l.contains(".terraform/") && (f.ends_with(".tf") || f.ends_with(".tofu") || f.ends_with(".tfbackend") || f == "backend.hcl" || f.ends_with(".yml") || f.ends_with(".yaml")) && (!(f.ends_with(".yml") || f.ends_with(".yaml")) || l.starts_with(".github/workflows/") || l.contains("pipeline") || l.starts_with(".azuredevops/")) }
 /// The code without comments, with every line kept, so line numbers still count.
-fn bare(s: &str) -> String {
+pub(crate) fn bare(s: &str) -> String {
     let mut o = String::new(); let (mut block, mut end): (bool, Option<String>) = (false, None);
     for l in s.lines() {
         if let Some(e) = &end { if l.trim() == e { end = None; } o.push('\n'); continue; } let b: Vec<char> = l.chars().collect(); let (mut i, mut q) = (0, false); let from = o.len();

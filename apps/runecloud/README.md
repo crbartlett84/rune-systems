@@ -250,6 +250,27 @@ routes now. What Azure allows comes from Microsoft's documentation as it was in 
 The **as-built document** is one of the reports: the picture, every network, subnet, joining, route, firewall and rule, as Word or a web
 page.
 
+**Build** takes a design and turns it into steps: make the new things next to what's there, start BGP, send the internet through the
+new firewall, then private traffic, then take the old firewall away. Each step is a pull request of its own.
+
+![A build: how the hub routed is saved, what has to keep working and what the next step would do to it, and the steps](docs/build.webp)
+
+- **How it routes now** is read from Azure and kept, because Azure keeps no copy once routing intent is on. If any of it can't be read,
+  RuneCloud says what, and won't open the pull requests that switch traffic. It also makes a script that puts the old route tables and
+  connections back, for a hub that had no routing intent before. That script has never run on a real hub, so try it on a test hub.
+- **What has to keep working** is a list you pick, or that RuneCloud suggests from your networks, offices and old rules. It works out
+  whether each gets through now, whether it would after the next step, and whether it still does afterwards. It goes by rules and
+  routes and sends no traffic, so where it can't tell, try it and say how it went. If something would stop, or did, the next step waits
+  until it's fixed or you say it's meant.
+- **The code** is for Microsoft's azurerm provider, 4 or 5. A hub has one routing intent, so RuneCloud changes the one your Terraform
+  already has, or imports the one in Azure. If it's inside a module, it tells you what to change there. You can have Terraform plan it
+  on your PC first, and nothing is opened until you've read it.
+- **Go back** writes the pull request that points the hub at the old firewall again.
+
+It knows Azure Firewall, and Palo Alto's Cloud NGFW with rules in Strata Cloud Manager, Panorama or Azure. Other makers' machines inside a
+hub, or an SD-WAN in a second hub, have no Terraform from Microsoft. Make those with the maker's template, and RuneCloud
+does the steps after. It can't read rules in Strata Cloud Manager, so with those it can't tell what would get through.
+
 ## Logs
 
 ![What the firewall turned away in the last day, with who wanted what, how often, and which rule said no](docs/logs.webp)
@@ -708,6 +729,7 @@ prints. RuneCloud sends nothing to anyone.
 | **Migration plan** | Whoever decides on a move from VMware | What's in the way, the order, and the Azure size and price of every machine |
 | **Network design** | Whoever approves and builds it | The picture now and after, what's in the way, the order, what it costs, and how each hub routes now |
 | **Firewall clean-up** | Whoever looks after the firewall | Which rules can go, need a look or are too wide, what was decided, and how a new firewall compares |
+| **Cutover pack** | The change board, before a switch | The steps and where each stands, what has to keep working, how to go back, and how the hub routed before |
 | **Network as-built** | Whoever looks after the network next | The map, and every network, subnet, route, firewall and rule |
 
 Every report about Azure ends with **what it doesn't show**: each place RuneCloud couldn't read, and whether someone has
