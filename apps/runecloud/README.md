@@ -206,6 +206,26 @@ Rules that go by name, application or who's signed in can't be settled from addr
 
 ![A Cloud NGFW with its rules listed in order, and another whose rules are kept in Panorama](docs/ngfw.webp)
 
+**Rules** goes through the rules of an Azure Firewall, or of a Cloud NGFW whose rules are in Azure. It only suggests, and never changes a
+firewall.
+
+![A firewall's rules: one that can go because another does the same, one nothing used, and one that lets through far more than it needs](docs/rules.webp)
+
+| | |
+|---|---|
+| **Can go** | Another rule does the same, so taking it out changes nothing |
+| **Not used** | The firewall's own logs have nothing for it, for as long as they go back, up to 90 days. Ask its owner first, because a rule for the end of the year or a recovery looks like this too |
+| **Look at** | An earlier rule says the opposite, or lets it through before its names are checked, or it uses a list you can't see |
+| **Too wide** | It lets through more than it seems to need, with what the logs saw it used for |
+
+What can go and what never gets its turn follow from the rules alone, and RuneCloud only says so when it's sure. For what isn't
+used, the firewall has to send its logs to Log Analytics. If one kind of log is off, or they only go back days, it says that and
+doesn't call anything unused. Mark what you want to take out or keep, and open it as a document or copy it as a table.
+
+**Moving to a new firewall** shows what won't come along by itself, for Strata Cloud Manager, Panorama or an Azure rulestack, and holds
+the old rules against another firewall whose rules RuneCloud has: which do the same, which don't, and what the new one lets
+through that the old one stops. That goes by the rules and sends no traffic, so test the ones that matter for real.
+
 **Addresses** lists every range in use and finds free ones of the size you need. It only knows what Azure knows, so check
 with whoever runs your addresses first.
 
@@ -687,6 +707,7 @@ prints. RuneCloud sends nothing to anyone.
 | **Recovery check** | Whoever plans for an outage | For each region, what has a copy elsewhere, what doesn't, and what would have to be built again |
 | **Migration plan** | Whoever decides on a move from VMware | What's in the way, the order, and the Azure size and price of every machine |
 | **Network design** | Whoever approves and builds it | The picture now and after, what's in the way, the order, what it costs, and how each hub routes now |
+| **Firewall clean-up** | Whoever looks after the firewall | Which rules can go, need a look or are too wide, what was decided, and how a new firewall compares |
 | **Network as-built** | Whoever looks after the network next | The map, and every network, subnet, route, firewall and rule |
 
 Every report about Azure ends with **what it doesn't show**: each place RuneCloud couldn't read, and whether someone has
