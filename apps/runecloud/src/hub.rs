@@ -34,6 +34,8 @@ pub fn read(v: &Inventory, at: &HashMap<String, usize>, fires: &HashMap<String, 
 }
 
 impl Hub {
+    /// They're in one Virtual WAN, so they find each other by themselves.
+    pub fn same(&self, o: &Hub) -> bool { self.wan == o.wan }
     pub fn join(&self, net: usize) -> Option<&Join> { self.joins.iter().find(|j| j.net == Some(net)) }
     pub fn table(&self, j: &Join) -> Option<&Table> { self.tables.iter().find(|t| t.id == j.table) }
 }

@@ -209,6 +209,24 @@ Rules that go by name, application or who's signed in can't be settled from addr
 **Addresses** lists every range in use and finds free ones of the size you need. It only knows what Azure knows, so check
 with whoever runs your addresses first.
 
+**Design** plans a new way in for your offices, a new firewall, or both, for one or more Virtual WAN hubs. It changes nothing.
+
+![A design for one hub: how it is now, and after with SD-WAN machines and a new firewall, and what to look at first](docs/design.webp)
+
+You pick how offices come in (SD-WAN machines in a network of their own, in a second hub, tunnels to Azure's VPN gateway, or one
+product that's both), what checks the traffic (Azure Firewall, Palo Alto Cloud NGFW, or Check Point, Fortinet or Cisco machines),
+and which traffic goes through it. RuneCloud then shows:
+
+- **What it checked**: what's in the way, what to look at first, what only a person can answer, and what's fine. That covers the
+  hub's size and kind, route tables and routes that routing intent doesn't allow, BGP numbers and peers, addresses used twice,
+  networks that use the old firewall as their DNS server, and what the old firewall does that the new one has to do too.
+- **The picture**, now and after, for each hub, with free addresses for the new network.
+- **The order** to do it in, what people notice at each step, and how to go back.
+- **What it costs** a month at Azure's public prices. What the makers charge isn't in there, and it says so.
+
+Azure doesn't keep a hub's old routes once routing intent is on, so the **Network design** report has a copy of how each hub
+routes now. What Azure allows comes from Microsoft's documentation as it was in December 2026, so check it again before you build.
+
 The **as-built document** is one of the reports: the picture, every network, subnet, joining, route, firewall and rule, as Word or a web
 page.
 
@@ -647,6 +665,7 @@ prints. RuneCloud sends nothing to anyone.
 | **Access review** | Whoever approves access, and auditors | What stands out, and everyone's access with room to decide and sign |
 | **Recovery check** | Whoever plans for an outage | For each region, what has a copy elsewhere, what doesn't, and what would have to be built again |
 | **Migration plan** | Whoever decides on a move from VMware | What's in the way, the order, and the Azure size and price of every machine |
+| **Network design** | Whoever approves and builds it | The picture now and after, what's in the way, the order, what it costs, and how each hub routes now |
 | **Network as-built** | Whoever looks after the network next | The map, and every network, subnet, route, firewall and rule |
 
 Every report about Azure ends with **what it doesn't show**: each place RuneCloud couldn't read, and whether someone has
