@@ -54,7 +54,7 @@ impl<T> Answer<T> {
 }
 
 /// One thing that was asked, and how it went.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Default, Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Read { pub key: String, pub what: String, pub name: String, pub id: String, pub sub: String, pub count: usize, pub how: Option<How>, pub why: String, pub fix: String }
 
 #[derive(Default)]

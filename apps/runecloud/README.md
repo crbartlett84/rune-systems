@@ -26,7 +26,7 @@ Everything is in seven parts on the left: **Home**, **Explore**, **Security**, *
 The pages in a part are along its top. Ask, the terminal and Settings are at the top right.
 
 **What needs you**, on Home, is one short list: outages, urgent security findings, secrets about to end, things changed by hand,
-budgets that run over, exceptions that end, changes waiting for approval and new blind spots. The **...** beside a line says it's done, puts it off for a
+budgets that run over, exceptions that end, an exit that's due, changes waiting for approval and new blind spots. The **...** beside a line says it's done, puts it off for a
 day, a week or a month, or notes who has it. A line that changes comes back. This stays on your PC and tells nobody.
 
 ### Focus
@@ -260,6 +260,15 @@ through that the old one stops. That goes by the rules and sends no traffic, so 
 **Addresses** lists every range in use and finds free ones of the size you need. It only knows what Azure knows, so check
 with whoever runs your addresses first.
 
+![An address plan: which block is for what, how full each is, and free addresses with a place for their recovery copy](docs/plan.webp)
+
+An **address plan** there says which blocks are for production, for testing, for shared things and for recovery. Start from what's in
+use, or put it in your rules file as `address_plan`, so a whole team has the same one. A block can be mirrored: the copy of
+10.80.4.0/24 in a mirror of 10.80.0.0/17 at 10.80.128.0/17 is 10.80.132.0/24. Production and testing can also have the **same places**, so
+something at 10.81.4.0/24 in testing gets 10.80.4.0/24 in production, and nothing else is offered that. RuneCloud then shows networks that are outside the plan,
+in the wrong block or in the wrong region, and recovery copies that don't line up. It only offers addresses whose copy has room too.
+**Hold it** keeps addresses for something that isn't there yet. That stays on this PC, and isn't told to Azure.
+
 **Design** plans a new way in for your offices, a new firewall, or both, for one or more Virtual WAN hubs. It changes nothing.
 
 ![A design for one hub: how it is now, and after with SD-WAN machines and a new firewall, and what to look at first](docs/design.webp)
@@ -486,6 +495,23 @@ RuneCloud can't merge or approve a pull request. Once it's merged, your pipeline
 Tasks and comments can be written by anyone, so the model is told to treat them as a record. Read the draft all the same.
 
 You need permission to view work items, and to contribute to the repo and its pull requests if you propose. GitHub only allows draft pull requests on some plans. If yours doesn't, RuneCloud says so rather than open an ordinary one.
+
+## New workload
+
+![A new workload copied from a request in the repo, with the name, environment and addresses swapped, and what to check](docs/start.webp)
+
+Under Change, or Ctrl+Shift+N. Say what it's called, what it's for and where it runs. RuneCloud finds addresses that fit your
+address plan, writes the code and opens a draft pull request. Nothing is made until your pipeline makes it.
+
+- **From scratch** is plain Terraform: a resource group, a network with a security group on every subnet, a connection to your hub,
+  tags and a budget. Names go by your rules.
+- **Like one you have** copies something in your repo: a request in YAML, JSON or tfvars, or a folder with Terraform. The old one's
+  name, environment, region, subscription and addresses are swapped for the new one's, and every swap is listed. You can add more.
+
+Mail addresses are never changed. Owners, cost centres and budgets are pointed out, because the copy still has the old one's. If the
+copy would use the same Terraform state as the old one, or its addresses don't fit, it can't be proposed until that's fixed.
+
+Once the pull request is open, the addresses are held, so the next one doesn't get them.
 
 ## Changes
 
@@ -741,11 +767,27 @@ host on port 443, not only vCenter.
 **Try the whole way with one machine that doesn't matter.** The Azure and VMware parts have only been
 tested against made-up data so far.
 
+## Exit
+
+![Emptying two subscriptions: how a resource group goes, what in it can't move, and what else ties you there](docs/exit.webp)
+
+Under Migrate, or Ctrl+Shift+E. For leaving a provider (CSP), or emptying any subscription. Pick the subscriptions, and say for each
+resource group whether it's moved, built again or taken away, in which wave, and where it goes. Pick several to decide on them at
+once. RuneCloud says what in a group can't move. **Work out the move** takes one to Within Azure.
+
+Each time RuneCloud reads Azure, it counts what's left. A group is done when it's empty or gone, and only if the subscription could be
+read. If it couldn't, that's **Can't tell**, and never progress. After a week or more it shows when you'd be done at the pace of the
+last month.
+
+**What else ties you there** lists what it found that needs its own ending, like Marketplace purchases, Azure DevOps and Power
+Platform billing, capacities, backups, the provider's access and things elsewhere that point in. It also lists what Azure doesn't show,
+like reservations, which Microsoft doesn't transfer from a provider to an agreement of your own.
+
 ## Reports
 
 ![The monthly summary: what it cost, where the month is heading, and what needs attention, with an opening written above it](docs/report.webp)
 
-Ctrl+E. Thirteen reports, each written for the person who'll read it. Save one as Word, or as a web page that opens offline and
+Ctrl+E. Fourteen reports, each written for the person who'll read it. Save one as Word, or as a web page that opens offline and
 prints. RuneCloud sends nothing to anyone.
 
 | Report | For | What's in it |
@@ -758,6 +800,7 @@ prints. RuneCloud sends nothing to anyone.
 | **Move readiness** | The people whose things move | Whether it would work, what to do first, and who to tell |
 | **Access review** | Whoever approves access, and auditors | What stands out, and everyone's access with room to decide and sign |
 | **Recovery check** | Whoever plans for an outage | For each region, what has a copy elsewhere, what doesn't, and what would have to be built again |
+| **Exit progress** | Whoever waits for a subscription to be empty | What's done and what's left, how each part goes, what's in the way, and what else has to be settled |
 | **Migration plan** | Whoever decides on a move from VMware | What's in the way, the order, and the Azure size and price of every machine |
 | **Network design** | Whoever approves and builds it | The picture now and after, what's in the way, the order, what it costs, and how each hub routes now |
 | **Firewall clean-up** | Whoever looks after the firewall | Which rules can go, need a look or are too wide, what was decided, and how a new firewall compares |
@@ -818,13 +861,18 @@ optional:
   "name": "Contoso rules",
   "inbound_ports": [443],
   "regions": ["canadacentral", "canadaeast"],
-  "address_space": ["10.20.0.0/16"],
+  "address_space": ["10.20.0.0/16", "10.21.0.0/16"],
+  "address_plan": [
+    { "range": "10.20.0.0/17", "for": "prod", "region": "canadacentral", "mirror": "10.20.128.0/17", "pair": "10.21.0.0/17" },
+    { "range": "10.21.0.0/17", "for": "nonprod", "region": "canadacentral" },
+    { "range": "10.20.128.0/17", "for": "recovery", "region": "canadaeast" }
+  ],
   "names": { "azurerm_resource_group": ["rg-*-dev", "rg-*-prod"] },
   "precious": ["azurerm_storage_account", "azurerm_mssql_database"]
 }
 ```
 
-With `inbound_ports`, only those ports may be opened, whoever they're opened to. `precious` lists the kinds that lose something for good when they're destroyed. Leave it out to use the built-in list.
+With `inbound_ports`, only those ports may be opened, whoever they're opened to. `precious` lists the kinds that lose something for good when they're destroyed. Leave it out to use the built-in list. In `address_plan`, `for` is `prod`, `nonprod`, `shared`, `recovery` or `outside`.
 
 ## In a pipeline
 
@@ -849,7 +897,7 @@ Neither holds sign-ins, keys, secret values, what's in a file, or what was said 
 
 ## What it leaves on the PC
 
-The last inventory, who has access if you've read that, a snapshot of each day, the owners you set, what you said about compliance checks, changes you've planned and run, machines on their way to another tenant with the addresses their new disks are written through, costs and repos read, your settings, the blind spots you know about, an AI key if you gave one, the rules of firewalls you've added and any key you chose to keep, what Watch has mentioned, and the change log, in `%APPDATA%\Rune Systems\RuneCloud`, locked to your
+The last inventory, who has access if you've read that, a snapshot of each day, the owners you set, what you said about compliance checks, your address plan and what's held in it, subscriptions you're emptying and what you decided, changes you've planned and run, machines on their way to another tenant with the addresses their new disks are written through, costs and repos read, your settings, the blind spots you know about, an AI key if you gave one, the rules of firewalls you've added and any key you chose to keep, what Watch has mentioned, and the change log, in `%APPDATA%\Rune Systems\RuneCloud`, locked to your
 Windows account. Sign-ins stay with the Azure CLI and the GitHub CLI, apart from ones you ask it to remember. It asks key vaults for names and dates, never values. Turning Watch on adds a Start menu shortcut, because Windows only shows notifications from programs that have one.
 
 Free and open source under the GPL v3.

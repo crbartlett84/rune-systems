@@ -52,7 +52,7 @@ impl RuneCloud {
     }
     fn leave_365(&mut self, w: &mut Window, cx: &mut Context<Self>) { let m = &mut self.watching; m.door.forget(); m.hold = false; m.asking = false; m.bad = None; m.app.update(cx, |s, cx| s.set_value("", w, cx)); self.inv.health.notices.retain(|n| n.service.is_empty()); self.inv.health.reads.retain(|r| r.what != office::PLACE); if let Err(e) = keep::keep_office(&Link::default()).and_then(|_| keep::keep_inventory(&self.inv)) { w.push_notification(Notification::error(e), cx); } self.sift(cx); cloud::logs::noted("Forgot the Microsoft 365 sign-in", "", "Done"); cx.notify(); }
     /// Compares what's true now with what's been said already.
-    pub(super) fn look_over(&mut self, w: &mut Window, cx: &mut Context<Self>) { self.retidy();
+    pub(super) fn look_over(&mut self, w: &mut Window, cx: &mut Context<Self>) { self.retidy(); self.work_exit(w, cx);
         if !self.keep.watch.on || self.inv.at == 0 { return; } let news = self.watching.log.check(&self.inv, &self.drift, &self.keep.known, &self.keep.watch.quiet, secs()); self.keep_log(w, cx);
         match news.as_slice() { [] => {} [e] => self.tell(e.title.clone(), e.text.clone(), w, cx), v => { let mut t: Vec<&str> = v.iter().take(3).map(|e| e.title.as_str()).collect(); let more = v.len() - t.len(); let m = format!("And {more} more."); if more > 0 { t.push(&m); } self.tell(format!("{} new things in Azure", v.len()), t.join("\n"), w, cx) } } cx.notify();
     }

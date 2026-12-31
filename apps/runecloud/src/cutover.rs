@@ -141,18 +141,18 @@ pub fn hold(z: &Az, b: &Build, v: &Inventory, by: &str, now: i64) -> Kept {
 pub fn moved(was: &Held, is: &Held) -> Vec<(String, String, String)> { let m = |h: &Held| h.live.iter().map(|l| (l.0.clone(), l.1.clone())).collect::<BTreeMap<_, _>>(); let (a, b) = (m(was), m(is)); let mut k: Vec<&String> = a.keys().chain(b.keys()).collect(); k.sort(); k.dedup(); k.into_iter().filter(|k| a.get(*k) != b.get(*k)).map(|k| (k.clone(), a.get(k).cloned().unwrap_or("Not there".into()), b.get(k).cloned().unwrap_or("Not there".into()))).collect() }
 
 // The code.
-fn q(s: &str) -> String { let mut o = String::from("\""); for c in s.chars() { match c { '"' => o += "\\\"", '\\' => o += "\\\\", '\n' => o += "\\n", '\r' => o += "\\r", '\t' => o += "\\t", c => o.push(c) } } o.replace("${", "$${").replace("%{", "%%{") + "\"" }
-fn list(l: &[String]) -> String { format!("[{}]", l.iter().map(|s| q(s)).collect::<Vec<_>>().join(", ")) }
+pub(crate) fn q(s: &str) -> String { let mut o = String::from("\""); for c in s.chars() { match c { '"' => o += "\\\"", '\\' => o += "\\\\", '\n' => o += "\\n", '\r' => o += "\\r", '\t' => o += "\\t", c => o.push(c) } } o.replace("${", "$${").replace("%{", "%%{") + "\"" }
+pub(crate) fn list(l: &[String]) -> String { format!("[{}]", l.iter().map(|s| q(s)).collect::<Vec<_>>().join(", ")) }
 /// A line in a block: a setting, a block inside it, a remark, or nothing.
-enum L { A(&'static str, String), B(String), C(String), Gap }
+pub(crate) enum L { A(&'static str, String), B(String), C(String), Gap }
 use L::{A, B, C, Gap};
 /// Laid out the way Terraform's own formatter does.
-fn block(head: &str, l: Vec<L>) -> String {
+pub(crate) fn block(head: &str, l: Vec<L>) -> String {
     let mut o = format!("{head} {{\n"); let mut run: Vec<(&str, String)> = vec![]; let flush = |o: &mut String, run: &mut Vec<(&'static str, String)>| { let w = run.iter().map(|r| r.0.len()).max().unwrap_or(0); for (k, v) in run.drain(..) { writeln!(o, "  {k:w$} = {v}").ok(); } };
     for x in l { match x { A(k, v) => run.push((k, v)), x => { flush(&mut o, &mut run); match x { B(s) => for l in s.lines() { writeln!(o, "{}{l}", if l.is_empty() { "" } else { "  " }).ok(); }, C(s) => { writeln!(o, "  # {s}").ok(); } _ => o.push('\n') } } } } flush(&mut o, &mut run); o + "}\n"
 }
 /// A name Terraform takes, made from one Azure does.
-fn label(s: &str) -> String { let s: String = s.to_lowercase().chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).collect(); if s.starts_with(|c: char| c.is_ascii_digit()) { format!("n{s}") } else { s } }
+pub(crate) fn label(s: &str) -> String { let s: String = s.to_lowercase().chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).collect(); if s.starts_with(|c: char| c.is_ascii_digit()) { format!("n{s}") } else { s } }
 fn slug(s: &str) -> String { let o = s.to_lowercase().chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect::<String>().split('-').filter(|s| !s.is_empty()).take(7).collect::<Vec<_>>().join("-"); if o.is_empty() { "build".into() } else { o } }
 
 fn intent_of(x: &Thing) -> Vec<(String, String, String)> { flat(x.props["runecloudIntent"].as_array().map_or(&[][..], |a| a)) }

@@ -36,6 +36,10 @@ pub fn across() -> Result<Vec<crate::across::Trek>, String> { Ok(load("across.da
 pub fn cutovers() -> Result<Vec<crate::cutover::Build>, String> { Ok(load("cutover.dat")?.unwrap_or_default()) } pub fn keep_cutovers(l: &[crate::cutover::Build]) -> Result<(), String> { save("cutover.dat", &l) }
 /// What was said about checks, and how each standard stood day by day, for each tenant.
 pub fn comply() -> Result<std::collections::BTreeMap<String, crate::comply::Kept>, String> { Ok(load("comply.dat")?.unwrap_or_default()) } pub fn keep_comply(l: &std::collections::BTreeMap<String, crate::comply::Kept>) -> Result<(), String> { save("comply.dat", l) }
+/// Which addresses are for what, and what's held. For each tenant.
+pub fn schemes() -> Result<std::collections::BTreeMap<String, crate::scheme::Scheme>, String> { Ok(load("addresses.dat")?.unwrap_or_default()) } pub fn keep_schemes(l: &std::collections::BTreeMap<String, crate::scheme::Scheme>) -> Result<(), String> { save("addresses.dat", l) }
+/// Subscriptions being emptied, for each tenant.
+pub fn exits() -> Result<std::collections::BTreeMap<String, crate::leave::Exit>, String> { Ok(load("exit.dat")?.unwrap_or_default()) } pub fn keep_exits(l: &std::collections::BTreeMap<String, crate::leave::Exit>) -> Result<(), String> { save("exit.dat", l) }
 pub fn prep() -> Result<crate::prep::Kept, String> { Ok(load("prepare.dat")?.unwrap_or_default()) } pub fn keep_prep(l: &crate::prep::Kept) -> Result<(), String> { save("prepare.dat", l) }
 pub fn trip() -> Result<Option<crate::migrate::Plan>, String> { Ok(load("migrate.dat")?.flatten()) } pub fn keep_trip(l: &Option<crate::migrate::Plan>) -> Result<(), String> { save("migrate.dat", l) }
 /// Who was asked about something unused, and what they said.

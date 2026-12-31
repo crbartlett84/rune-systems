@@ -13,19 +13,21 @@ pub struct Rules {
     pub address_space: Vec<String>,
     /// How each kind of thing must be named, where * is anything.
     pub names: BTreeMap<String, Vec<String>>,
+    /// Which blocks of addresses are for what. Empty leaves it to what's set on the Network page.
+    #[serde(skip_serializing_if = "Vec::is_empty")] pub address_plan: Vec<crate::scheme::Area>,
     /// Kinds that hold something you can't get back by running Terraform again.
     pub precious: Vec<String>,
 }
 impl Default for Rules {
     fn default() -> Self {
         let s = |a: &[&str]| a.iter().map(|x| x.to_string()).collect::<Vec<_>>();
-        Self { name: "Built-in rules".into(), inbound_ports: None, regions: vec![], address_space: vec![], names: BTreeMap::new(), precious: s(&["azurerm_storage_account", "azurerm_storage_container", "azurerm_storage_share", "azurerm_key_vault", "azurerm_key_vault_key", "azurerm_key_vault_secret", "azurerm_key_vault_certificate", "azurerm_mssql_server", "azurerm_mssql_database", "azurerm_mssql_managed_instance", "azurerm_mssql_managed_database", "azurerm_postgresql_flexible_server", "azurerm_mysql_flexible_server", "azurerm_cosmosdb_account", "azurerm_managed_disk", "azurerm_linux_virtual_machine", "azurerm_windows_virtual_machine", "azurerm_virtual_machine", "azurerm_recovery_services_vault", "azurerm_log_analytics_workspace", "azurerm_resource_group", "azurerm_subscription", "azurerm_virtual_network", "azurerm_virtual_hub", "azurerm_virtual_wan", "azurerm_vpn_gateway", "azurerm_express_route_circuit", "azurerm_firewall", "azurerm_private_dns_zone", "azurerm_cognitive_account", "azurerm_netapp_volume"]) }
+        Self { name: "Built-in rules".into(), inbound_ports: None, regions: vec![], address_space: vec![], address_plan: vec![], names: BTreeMap::new(), precious: s(&["azurerm_storage_account", "azurerm_storage_container", "azurerm_storage_share", "azurerm_key_vault", "azurerm_key_vault_key", "azurerm_key_vault_secret", "azurerm_key_vault_certificate", "azurerm_mssql_server", "azurerm_mssql_database", "azurerm_mssql_managed_instance", "azurerm_mssql_managed_database", "azurerm_postgresql_flexible_server", "azurerm_mysql_flexible_server", "azurerm_cosmosdb_account", "azurerm_managed_disk", "azurerm_linux_virtual_machine", "azurerm_windows_virtual_machine", "azurerm_virtual_machine", "azurerm_recovery_services_vault", "azurerm_log_analytics_workspace", "azurerm_resource_group", "azurerm_subscription", "azurerm_virtual_network", "azurerm_virtual_hub", "azurerm_virtual_wan", "azurerm_vpn_gateway", "azurerm_express_route_circuit", "azurerm_firewall", "azurerm_private_dns_zone", "azurerm_cognitive_account", "azurerm_netapp_volume"]) }
     }
 }
 impl Rules {
     /// Something to start from, with the parts people usually change.
     pub fn starter() -> String { serde_json::to_string_pretty(&Self { name: "Our rules".into(), inbound_ports: Some(vec![443]), names: [("azurerm_resource_group", "rg-*"), ("azurerm_virtual_network", "vnet-*"), ("azurerm_key_vault", "kv-*")].map(|(k, n)| (k.to_string(), vec![n.to_string()])).into(), ..Self::default() }).unwrap_or_default() }
-    pub fn read(p: &std::path::Path) -> Result<Self, String> { let b = std::fs::read(p).map_err(|e| format!("The rules file couldn't be read: {e}"))?; let r: Self = serde_json::from_slice(&b).map_err(|e| format!("The rules file has a mistake in it: {e}"))?; for a in &r.address_space { if Block::read(a).is_none() { return Err(format!("The rules file has a mistake in it: {a} isn't an address range.")); } } Ok(r) } }
+    pub fn read(p: &std::path::Path) -> Result<Self, String> { let b = std::fs::read(p).map_err(|e| format!("The rules file couldn't be read: {e}"))?; let r: Self = serde_json::from_slice(&b).map_err(|e| format!("The rules file has a mistake in it: {e}"))?; for a in &r.address_space { if Block::read(a).is_none() { return Err(format!("The rules file has a mistake in it: {a} isn't an address range.")); } } if let Some(e) = crate::scheme::faults(&r.address_plan).into_iter().next() { return Err(format!("The rules file has a mistake in its address plan: {e}")); } Ok(r) } }
 
 /// `*` stands for anything, the rest has to match. Capitals don't count.
 pub fn fits(pattern: &str, s: &str) -> bool {
@@ -42,6 +44,7 @@ impl Block {
 pub fn ports_ok(s: &str, ok: &[u16]) -> Option<bool> { let s = s.trim(); if s == "*" || s.is_empty() { return Some(false); } let (a, b) = s.split_once('-').unwrap_or((s, s)); let (a, b): (u32, u32) = (a.trim().parse().ok()?, b.trim().parse().ok()?); Some(b >= a && b - a < 4096 && (a..=b).all(|p| ok.iter().any(|o| u32::from(*o) == p))) }
 
 #[cfg(test)] mod tests { use super::*;
+    #[test] fn the_example_in_the_readme_is_right() { let t = include_str!("../README.md"); let t = t.split("```json").nth(1).unwrap().split("```").next().unwrap(); let r: Rules = serde_json::from_str(t).unwrap(); assert!(crate::scheme::faults(&r.address_plan).is_empty() && r.address_plan.len() == 3); if let Ok(p) = std::env::var("RULES_IN") { let r = Rules::read(std::path::Path::new(&p)).unwrap(); println!("{:#?}", r.address_plan); } }
     #[test] fn small() {
         assert!(fits("rg-*-canadacentral", "rg-app-dev-canadacentral")); assert!(!fits("rg-*-*-x", "rg-x")); assert!(fits("sa*", "SAdata")); assert!(fits("*", "")); assert!(!fits("rg-a", "rg-ab")); assert!(!fits("a*a", "a"));
         let b = |s| Block::read(s).unwrap(); assert!(b("10.20.4.0/24").within(b("10.20.0.0/16"))); assert!(!b("10.20.0.0/15").within(b("10.20.0.0/16"))); assert!(b("10.0.0.0/8").meets(b("10.20.1.0/24"))); assert!(!b("10.20.0.0/24").meets(b("10.20.1.0/24"))); assert_eq!(Block::read("10.0.0.0/33"), None); assert_eq!(Block::read("fd00::/8"), None); assert_eq!(b("0.0.0.0/0").to, u32::MAX);

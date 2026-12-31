@@ -29,6 +29,8 @@ impl RuneCloud {
     pub(super) fn unbacked(&self) -> usize { self.moving.backs.iter().filter(|b| b.kind.ends_with("virtualmachines") && !matches!(b.state, Kept::Good | Kept::Waiting)).count() }
     /// The move itself is different now, so what Azure said about the last one doesn't count.
     fn changed(&mut self, w: &mut Window, cx: &mut Context<Self>) { let m = &mut self.inv.moving; m.checked = None; m.verdict = None; self.moving.stop.store(true, Ordering::Relaxed); self.moving.run += 1; self.moving.asking = None; self.moving.taking = None; self.moving.checking = false; self.moving.bad = None; self.remove(); self.keep_move(w, cx); if !self.moving.look.items.is_empty() { self.check_move(w, cx); } cx.notify(); }
+    /// Opens the page with one resource group picked, and where it goes if that's known.
+    pub(super) fn move_this(&mut self, group: &str, to: &str, w: &mut Window, cx: &mut Context<Self>) { let m = &mut self.inv.moving; m.groups = [group.to_string()].into(); m.to = to.into(); m.into.clear(); self.moving.from = group.split('/').nth(2).map(String::from); self.moving.tab = Tab::Move; self.changed(w, cx); self.go(Page::Move, w, cx); }
     fn keep_move(&self, w: &mut Window, cx: &mut Context<Self>) { if let Err(e) = keep::keep_inventory(&self.inv) { w.push_notification(Notification::error(e), cx); } }
     fn check_move(&mut self, w: &mut Window, cx: &mut Context<Self>) {
         if self.moving.checking || self.moving.look.items.is_empty() || !matches!(self.who, Some(Ok(_))) { return; } self.moving.checking = true; let run = self.moving.run; let (v, k) = (self.inv.clone(), self.moving.look.clone()); let wants = moves::machines(&v, &k); let place = self.move_place(); cx.notify();

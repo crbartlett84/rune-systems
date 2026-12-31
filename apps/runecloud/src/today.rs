@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use std::{collections::{BTreeMap, hash_map::DefaultHasher}, hash::{Hash, Hasher}};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)] pub enum Rank { Now, Soon, Look }
-#[derive(Debug, Clone, Copy, PartialEq, Eq)] pub enum Go { Watch, Security, Blind, Ends, Drift, Costs, Clean, Changes, Across, Comply }
+#[derive(Debug, Clone, Copy, PartialEq, Eq)] pub enum Go { Watch, Security, Blind, Ends, Drift, Costs, Clean, Changes, Across, Comply, Exit }
 /// One thing to do. Its key changes when what it says changes, so something that was put away comes back if it's different.
 #[derive(Debug, Clone, PartialEq)] pub struct Item { pub key: String, pub rank: Rank, pub title: String, pub why: String, pub go: Go, /** What to open in the inventory, if it's one thing. */ pub id: String }
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)] pub enum Said { #[default] Done, Later, With }
