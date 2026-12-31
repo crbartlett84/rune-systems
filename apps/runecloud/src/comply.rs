@@ -65,7 +65,7 @@ impl Standard {
     pub fn score(&self) -> (usize, usize) { (self.list.iter().filter(|r| r.state.met()).count(), self.list.iter().filter(|r| r.state != State::Empty).count()) }
 }
 pub fn key(std: &str, num: &str, row: &str) -> String { if row.is_empty() { format!("{std}|{num}") } else { format!("{std}|{num}|{row}") }.to_lowercase() }
-fn settle(std: &str, r: &mut Res, k: &Kept, now: i64, auto: bool) {
+pub(crate) fn settle(std: &str, r: &mut Res, k: &Kept, now: i64, auto: bool) {
     let n = k.notes.get(&key(std, &r.num, "")).cloned(); r.ended = n.as_ref().is_some_and(|n| !n.on(now)); r.note = n; for x in &mut r.rows { if x.ok != Some(true) && let Some(n) = k.notes.get(&key(std, &r.num, &x.id)) { if n.on(now) { x.why = format!("{}. Excused until {}: {}", x.why, day(n.until), n.why); x.ok = Some(true); x.excused = true; } else { r.ended = true; } } }
     let excused = r.rows.iter().any(|x| x.excused); r.state = if r.rows.iter().any(|x| x.ok == Some(false)) { State::Fail } else if r.rows.iter().any(|x| x.ok.is_none()) { State::Unknown } else if !r.rows.is_empty() { if excused { State::Excused } else { State::Pass } } else if auto { State::Empty } else { State::Hand };
     if let Some(n) = r.note.as_ref().filter(|n| n.on(now)) { r.state = match (n.kind, r.state) { (_, s) if s.met() || s == State::Empty => s, (Kind::Excuse, _) => State::Excused, /* Someone can settle what can't be told, but not talk away what's plainly wrong. */ (Kind::Good, State::Unknown | State::Hand) => State::Signed, (Kind::Bad, State::Unknown | State::Hand) => State::Fail, (_, s) => s }; }

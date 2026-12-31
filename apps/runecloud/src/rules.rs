@@ -15,13 +15,15 @@ pub struct Rules {
     pub names: BTreeMap<String, Vec<String>>,
     /// Which blocks of addresses are for what. Empty leaves it to what's set on the Network page.
     #[serde(skip_serializing_if = "Vec::is_empty")] pub address_plan: Vec<crate::scheme::Area>,
+    /// The tag that says which part of the business pays. Empty lets RuneCloud pick the one that's used most.
+    #[serde(skip_serializing_if = "String::is_empty")] pub unit_tag: String,
     /// Kinds that hold something you can't get back by running Terraform again.
     pub precious: Vec<String>,
 }
 impl Default for Rules {
     fn default() -> Self {
         let s = |a: &[&str]| a.iter().map(|x| x.to_string()).collect::<Vec<_>>();
-        Self { name: "Built-in rules".into(), inbound_ports: None, regions: vec![], address_space: vec![], address_plan: vec![], names: BTreeMap::new(), precious: s(&["azurerm_storage_account", "azurerm_storage_container", "azurerm_storage_share", "azurerm_key_vault", "azurerm_key_vault_key", "azurerm_key_vault_secret", "azurerm_key_vault_certificate", "azurerm_mssql_server", "azurerm_mssql_database", "azurerm_mssql_managed_instance", "azurerm_mssql_managed_database", "azurerm_postgresql_flexible_server", "azurerm_mysql_flexible_server", "azurerm_cosmosdb_account", "azurerm_managed_disk", "azurerm_linux_virtual_machine", "azurerm_windows_virtual_machine", "azurerm_virtual_machine", "azurerm_recovery_services_vault", "azurerm_log_analytics_workspace", "azurerm_resource_group", "azurerm_subscription", "azurerm_virtual_network", "azurerm_virtual_hub", "azurerm_virtual_wan", "azurerm_vpn_gateway", "azurerm_express_route_circuit", "azurerm_firewall", "azurerm_private_dns_zone", "azurerm_cognitive_account", "azurerm_netapp_volume"]) }
+        Self { name: "Built-in rules".into(), inbound_ports: None, regions: vec![], address_space: vec![], address_plan: vec![], unit_tag: String::new(), names: BTreeMap::new(), precious: s(&["azurerm_storage_account", "azurerm_storage_container", "azurerm_storage_share", "azurerm_key_vault", "azurerm_key_vault_key", "azurerm_key_vault_secret", "azurerm_key_vault_certificate", "azurerm_mssql_server", "azurerm_mssql_database", "azurerm_mssql_managed_instance", "azurerm_mssql_managed_database", "azurerm_postgresql_flexible_server", "azurerm_mysql_flexible_server", "azurerm_cosmosdb_account", "azurerm_managed_disk", "azurerm_linux_virtual_machine", "azurerm_windows_virtual_machine", "azurerm_virtual_machine", "azurerm_recovery_services_vault", "azurerm_log_analytics_workspace", "azurerm_resource_group", "azurerm_subscription", "azurerm_virtual_network", "azurerm_virtual_hub", "azurerm_virtual_wan", "azurerm_vpn_gateway", "azurerm_express_route_circuit", "azurerm_firewall", "azurerm_private_dns_zone", "azurerm_cognitive_account", "azurerm_netapp_volume"]) }
     }
 }
 impl Rules {

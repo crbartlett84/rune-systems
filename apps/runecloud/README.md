@@ -26,7 +26,7 @@ Everything is in seven parts on the left: **Home**, **Explore**, **Security**, *
 The pages in a part are along its top. Ask, the terminal and Settings are at the top right.
 
 **What needs you**, on Home, is one short list: outages, urgent security findings, secrets about to end, things changed by hand,
-budgets that run over, exceptions that end, an exit that's due, changes waiting for approval and new blind spots. The **...** beside a line says it's done, puts it off for a
+budgets that run over, exceptions that end, an exit that's due, things Microsoft retires, private endpoints that don't work, changes waiting for approval and new blind spots. The **...** beside a line says it's done, puts it off for a
 day, a week or a month, or notes who has it. A line that changes comes back. This stays on your PC and tells nobody.
 
 ### Focus
@@ -149,6 +149,7 @@ about once a day, and changes nothing.
 - **CIS Azure Foundations 6.0.0** is checked by RuneCloud, from settings it reads. The numbers are CIS's and the words are
   RuneCloud's. It doesn't come from CIS, so keep the benchmark itself next to it for an audit. Checks of what you have none of,
   like Databricks, aren't counted.
+- **Landing zone** is RuneCloud's own check of what everything stands on. See below.
 - **Everything else is Defender's own answer**: Microsoft's benchmark, which is on by itself, and any you switch on, like CIS, NIST
   CSF, NIST 800-53, ISO 27001, SOC 2 or Canada's PBMM. Those need a paid Defender plan on the subscription. Switch them on in the
   portal, in Defender for Cloud under Environment settings, then Security policies.
@@ -169,6 +170,18 @@ shows as one. The **Scorecard** report has all of it for an auditor. Some checks
 
 You need Reader, and Security Reader for Defender's part. Entra's security defaults need more than the Azure CLI usually has, so
 that one often can't be told.
+
+### Landing zone
+
+![The landing zone check at Contoso: 7 of 30 in place, and what isn't, from policies to how offices get in](docs/ground.webp)
+
+Thirty checks, after what Microsoft describes for an Azure landing zone, in RuneCloud's own words: how subscriptions are
+arranged, which policies reach each one, who's in charge, the network, whether anyone hears when something happens, and how
+changes are made. A policy that's there but only looks counts as not met. What couldn't be read is never called met, and some
+can only be checked by a person.
+
+Your design may differ on purpose. Excuse that check and say why. Subscriptions on the Exit page aren't looked at.
+**Readiness report** is the whole of it, for whoever decides if workloads can go in.
 
 ## Network
 
@@ -269,6 +282,15 @@ something at 10.81.4.0/24 in testing gets 10.80.4.0/24 in production, and nothin
 in the wrong block or in the wrong region, and recovery copies that don't line up. It only offers addresses whose copy has room too.
 **Hold it** keeps addresses for something that isn't there yet. That stays on this PC, and isn't told to Azure.
 
+**Private endpoints** checks that each one works: it's approved, there's a private zone for its name, the name is in it, and the name
+leads to that endpoint and nowhere else.
+
+![Private endpoints at Contoso: one that nobody approved, one whose name leads to an old address, and zones that some networks can't see](docs/private.webp)
+
+It also finds zones that a network asking Azure for names can't see, the same zone made twice, names that lead nowhere, and
+services that have a private endpoint and are open to the internet too. It goes by what's set up in Azure and looks nothing up.
+What your own DNS servers pass on can't be told, and it says so.
+
 **Design** plans a new way in for your offices, a new firewall, or both, for one or more Virtual WAN hubs. It changes nothing.
 
 ![A design for one hub: how it is now, and after with SD-WAN machines and a new firewall, and what to look at first](docs/design.webp)
@@ -331,6 +353,17 @@ answered part of it. An answer stays in the window until you save it. The logs R
 **What's kept** lists the tables in a workspace, how much came in over 31 days, what's charged for, how long it's kept, and what
 stopped coming in. **Who sends logs** asks your firewalls, key vaults, gateways, apps and subscriptions where their logs go, and
 lists the ones that send them nowhere. If something happens there, nobody can look it up afterwards.
+
+## Retirements
+
+![What's ending at Contoso: one thing already over, one within 90 days, and machine sizes that go in 2028 and 2029](docs/retirements.webp)
+
+Ctrl+Shift+R, under Explore. What Microsoft is taking away, when, and what of yours is on it. It comes from Azure Advisor, from
+Microsoft's notices to your subscriptions, and from a list of RuneCloud's own that's held against your inventory: older machine
+sizes, Azure Disk Encryption, unmanaged and Standard HDD disks, Basic addresses and load balancers, older gateways, flow logs on
+security groups, old TLS and Azure Cache for Redis. When a notice gives another date than the list, the notice counts.
+
+Microsoft retires more than these say, and moves dates. An empty page isn't proof that nothing is ending.
 
 ## Watch
 
@@ -787,11 +820,17 @@ like reservations, which Microsoft doesn't transfer from a provider to an agreem
 
 ![The monthly summary: what it cost, where the month is heading, and what needs attention, with an opening written above it](docs/report.webp)
 
-Ctrl+E. Fourteen reports, each written for the person who'll read it. Save one as Word, or as a web page that opens offline and
+Ctrl+E. Twenty reports, each written for the person who'll read it. Save one as Word, or as a web page that opens offline and
 prints. RuneCloud sends nothing to anyone.
 
 | Report | For | What's in it |
 |---|---|---|
+| **Weekly status** | Your manager, each week | What needs attention, what's new and gone and who did it, what it cost against the week before, and what has a date in the next weeks |
+| **Landing zone readiness** | Whoever decides if workloads can go in | What's in place, what isn't, and what nobody can tell yet |
+| **Retirements ahead** | Whoever plans the work | What Microsoft is ending, when, and what of yours is on it |
+| **Cost by business unit** | Finance, and each part of the business | This month and last by the tag that says who pays, and what nobody is named for |
+| **Resources with no owner** | Whoever can say whose they are | Each group with things nobody has, what it costs, and who changed it last |
+| **Who can talk to what** | Security, and whoever writes firewall rules | Which networks reach which, on five common ports, and what the internet and your offices reach |
 | **Monthly summary** | The people you report to | What it cost and where the month is heading, what needs attention and what to do about it, and what's different since the month began |
 | **Savings** | Whoever pays, and each owner | What nothing seems to use, by owner, and about what it costs a month |
 | **Audit pack** | Auditors and security | Changes RuneCloud carried out and who approved them, changes made by hand, what's open to the internet, what Defender found, secrets that end, machines without a backup, and the audit log |
@@ -816,6 +855,7 @@ come from RuneCloud, never from a model, and a number in the opening that isn't 
 
 The summary of a month compares the snapshots nearest its start and end, so it needs RuneCloud to have been used in that
 month.
+The weekly status compares now with the snapshot nearest a week ago.
 
 ## Terminal
 
@@ -868,11 +908,12 @@ optional:
     { "range": "10.20.128.0/17", "for": "recovery", "region": "canadaeast" }
   ],
   "names": { "azurerm_resource_group": ["rg-*-dev", "rg-*-prod"] },
+  "unit_tag": "business-unit",
   "precious": ["azurerm_storage_account", "azurerm_mssql_database"]
 }
 ```
 
-With `inbound_ports`, only those ports may be opened, whoever they're opened to. `precious` lists the kinds that lose something for good when they're destroyed. Leave it out to use the built-in list. In `address_plan`, `for` is `prod`, `nonprod`, `shared`, `recovery` or `outside`.
+With `inbound_ports`, only those ports may be opened, whoever they're opened to. `precious` lists the kinds that lose something for good when they're destroyed. Leave it out to use the built-in list. `unit_tag` is the tag that says which part of the business pays. Without it, RuneCloud picks the likeliest one in use. In `address_plan`, `for` is `prod`, `nonprod`, `shared`, `recovery` or `outside`.
 
 ## In a pipeline
 
