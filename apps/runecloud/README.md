@@ -381,9 +381,14 @@ Turn it on and RuneCloud reads Azure every hour, every 4 hours or once a day, an
 - **Backups** of a virtual machine that failed, stopped or fell more than a week behind, and new machines with none
 - **Defender alerts** above low, and new ways in that Defender has traced
 - **New blind spots**, unless you've said you know about them
-- **Costs:** a budget at 90% or over, a month heading at least 25% above the last, or a day at least 60% above the week before
+- **Costs:** a budget at 90% or over, a month heading at least 25% above the last, or a **jump**: one service in one
+  subscription costing far more in a day than it usually does, and what may be behind it
 - **Microsoft's notices**, checked every half hour
 - **Microsoft 365 incidents**, and when they're over, if you've set that up
+
+A jump is measured against the usual day over the two weeks before, up to two days ago, because Azure is still counting
+after that. You choose how much counts: at least 25%, 50%, 100% or 200% more, and by at least 10, 50, 200 or 1,000 a day. A
+charge that comes every week or month isn't a jump, and one that lasts is mentioned once. Jumps are on Costs and Today too, even with Watch off.
 
 The first look is the starting point, not news. After that, each thing is mentioned once. You can turn off notifications for any of these, and they're still listed.
 
@@ -706,6 +711,24 @@ It goes by settings. A copy only helps if its network, names and sign-ins are re
 machines in Site Recovery it says when they were last tested. It doesn't check object replication, failover groups, copies made
 by other products, or whether there'd be room in the other region, which **Room** can tell you. You need Reader on your vaults.
 The regions that are paired come from Microsoft's list.
+
+### Zones
+
+![Zones at Contoso: what Microsoft promises each resource group, and what may stop if one datacentre does](docs/zones.webp)
+
+A region is a few separate datacentres, called zones. Losing one of them happens more often than losing a region. **Zones** shows:
+
+- **What may stop if one datacentre does**, why, and what would help: machines, databases, storage accounts, app service
+  plans, clusters, firewalls, gateways, load balancers and more. Two machines count as a pair when their names only differ by
+  the number at the end and they're in different zones, which only helps if they do the same work.
+- **What comes with no promise from Microsoft**, such as the Free tier of Kubernetes.
+- **What Microsoft promises each workload**, if it needs everything in it, and how long that lets it be down in a year. A
+  workload is a resource group, or the value of a tag that names one.
+- Things in a region that has no zones are kept apart, because only another region helps them.
+
+The shares are from Microsoft's documentation in December 2026, and where sources differ, the lower one is used. Check the
+service level agreement itself before you promise anything to anyone. Your own software isn't in them, and neither are things in other places that a workload needs, like a
+shared firewall. It goes by settings. The Recovery check report has all of this too.
 
 ### Room
 
