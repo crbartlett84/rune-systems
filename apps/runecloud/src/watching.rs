@@ -32,7 +32,7 @@ impl RuneCloud {
         // Shortcuts need something in the window to have the keyboard.
         if w.focused(cx).is_none() { self.focus.focus(w, cx); }
         self.watching.turns += 1; #[cfg(feature = "pretend")] if let Some(n) = std::env::var("RUNECLOUD_FIXED_AFTER").ok().and_then(|n| n.parse::<u32>().ok()) && self.watching.turns == n * 2 { cloud::pretend::FIXED.store(true, std::sync::atomic::Ordering::Relaxed); self.hear(w, cx); }
-        if self.watching.turns % 60 != 10 || !self.keep.watch.on || self.busy.is_some() || self.looking { return; } let now = secs();
+        if self.watching.turns % 60 == 8 { self.hear_news(w, cx); } if self.watching.turns % 60 != 10 || !self.keep.watch.on || self.busy.is_some() || self.looking { return; } let now = secs();
         if self.watching.log.due(self.keep.watch.hours, now) { self.refresh(w, cx); } else if now - self.watching.heard.max(self.inv.health.at) >= 1800 && self.inv.at != 0 { self.hear(w, cx); }
     }
     fn look_now(&mut self, w: &mut Window, cx: &mut Context<Self>) { self.refresh(w, cx); }

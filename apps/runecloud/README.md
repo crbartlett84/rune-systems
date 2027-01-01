@@ -20,6 +20,12 @@ Installs go through Windows' own installer, winget, in a window where you can se
 your company blocks it, Setup links to each maker's page and looks again when you come back. Who you're signed in as is
 always at the top of the window. Only the public Azure cloud works so far, not the government or China ones.
 
+### New versions
+
+Once a day RuneCloud asks GitHub which releases there are, and says so on Home when there's a newer one. It sends nothing about
+you or your company, and downloads nothing. You can turn it off in Settings. If GitHub can't be reached it says nothing.
+A copy from the Microsoft Store is kept up to date by the Store, so it doesn't ask.
+
 ## Finding your way
 
 Everything is in seven parts on the left: **Home**, **Explore**, **Security**, **Costs**, **Change**, **Migrate** and **Reports**.
@@ -461,6 +467,27 @@ it says that instead.
 **Clutter that costs nothing** adds network interfaces, security groups, route tables, availability sets and resource groups
 with nothing using them. The answers are in the Savings report, and stay on this PC, locked to your Windows account.
 
+### Sizes
+
+![Sizes at Contoso: machines that are too small, ones that could be smaller and what that saves, and ones that hardly do anything](docs/sizes.webp)
+
+**Sizes**, at the top of Costs, asks Azure Monitor how busy each running machine was over the last 30 days, and finds the
+cheapest size with enough room for it. Nothing has to be installed on the machines, and nothing is changed.
+
+- It goes by the busiest minute of each hour, leaving out the worst hour in twenty, and by the most memory used, leaving out
+  the worst hour in a hundred. You choose how much has to stay free: **Plenty of room** for what people wait on, **Less room**
+  for what runs by itself.
+- A new size has to take the same disks and network cards, be offered in the same region and zone, keep premium storage and
+  accelerated networking, keep the same kind of processor and temporary disk, and not be one that Azure is retiring.
+- It also lists machines that are **too small**, and ones that did next to nothing, whose owners are worth asking.
+- A machine that was on for less than 7 days is too soon to tell. One whose use couldn't be read is a blind spot. Neither is
+  ever called too big. Machines from the Marketplace, in a cluster, or confidential ones are left alone.
+- What it saves is at Azure's list prices, without reservations, savings plans or discounts. If you have those, you may save less.
+- **Copy the command** gives the Azure CLI command that changes a machine, and the one that changes it back. If Terraform
+  looks after the machine, change its size there instead.
+
+It needs Reader or Monitoring Reader on the machines. The Savings report has the same list.
+
 ## Repos
 
 Paste the address of a repo on GitHub, GitHub Enterprise or Azure DevOps. RuneCloud shows its latest pipeline runs on the
@@ -600,6 +627,7 @@ You can ask for a second person, so only code whose pull request someone else ap
 |---|---|
 | `ReadOnly` | Nothing can be proposed or run |
 | `SecondPerson` | Someone else has to have approved the pull request |
+| `NoUpdateCheck` | RuneCloud doesn't ask GitHub whether there's a newer version |
 
 They guide people who use RuneCloud. What an account can do in Azure is still up to its roles there.
 
@@ -832,7 +860,7 @@ prints. RuneCloud sends nothing to anyone.
 | **Resources with no owner** | Whoever can say whose they are | Each group with things nobody has, what it costs, and who changed it last |
 | **Who can talk to what** | Security, and whoever writes firewall rules | Which networks reach which, on five common ports, and what the internet and your offices reach |
 | **Monthly summary** | The people you report to | What it cost and where the month is heading, what needs attention and what to do about it, and what's different since the month began |
-| **Savings** | Whoever pays, and each owner | What nothing seems to use, by owner, and about what it costs a month |
+| **Savings** | Whoever pays, and each owner | What nothing seems to use, by owner, what it costs a month, and machines that are too big |
 | **Audit pack** | Auditors and security | Changes RuneCloud carried out and who approved them, changes made by hand, what's open to the internet, what Defender found, secrets that end, machines without a backup, and the audit log |
 | **Compliance scorecard** | Auditors, and whoever answers for security | How you stand on each standard and how that was up to three months ago, what's wrong, what's excused, by whom and until when, and what still needs a person |
 | **Change record** | The change board, afterwards | What was approved, what happened to each thing, and what the check afterwards found |
