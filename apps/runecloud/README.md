@@ -13,7 +13,7 @@ Every picture here is of Contoso, a company that doesn't exist.
 The first time, RuneCloud opens on **Setup**, which checks three things and can do each for you:
 
 1. **Azure CLI**, which holds your sign-in. Installing it needs an administrator.
-2. **Terraform or OpenTofu**, only for opening saved plan files. If you don't open those, say you don't need it.
+2. **Terraform or OpenTofu**, for opening saved plan files, planning changes, and writing code for what isn't in Terraform yet. If you don't do those, say you don't need it.
 3. **Signed in to Azure.** It asks Microsoft whether the sign-in still works, not only whether there is one.
 
 Installs go through Windows' own installer, winget, in a window where you can see and answer it. If winget is missing or
@@ -511,7 +511,7 @@ Drift compares what Terraform looks after with what's in Azure:
 |---|---|
 | **Changed by hand** | A person changed something Terraform looks after, and it hasn't been put back. You see who, when, how, each setting before and after, and a link to the line of code |
 | **Gone from Azure** | Terraform still has it, but it's been deleted |
-| **Not in Terraform** | It's in Azure and in no state file. **Copy import blocks** gives you the code to bring it in without making it again |
+| **Not in Terraform** | It's in Azure and in no state file. **Write the code** gives you Terraform that takes it over as it is, and **Copy import blocks** only the import part |
 
 For this it needs Terraform's state. It finds the storage account in your code or pipeline files when it's written there.
 If it isn't, add the account's name on Repos. You need the Storage Blob Data Reader role on it, and to be on a network it
@@ -522,6 +522,28 @@ in another cloud can't be read directly, but a copy can.
 What it can't see is listed as a blind spot. "Changed by hand" goes by Azure's change history, which lasts 14 days, plus what
 RuneCloud has read before. To compare every setting instead, run `terraform plan -refresh-only -out=drift.tfplan` and open
 the file in Plan.
+
+### Taking things over
+
+![Taking over a resource group: what's in it, the repo it goes to, and the code Terraform wrote with a plan that changes nothing](docs/take-over.webp)
+
+**Write the code** on a resource group starts it. Untick what shouldn't come along, and choose a repo and folder if you have
+one. Terraform then reads each thing from Azure on this PC and writes a first version. That version usually fails its own
+checks, so RuneCloud cleans it up and has Terraform compare it with Azure again, until nothing would change.
+
+| | |
+|---|---|
+| **What comes along** | Up to 60 things at once, with the subnets, peerings, attached disks and links between them. A machine's system disk stays part of the machine |
+| **Guard** | On by default. It puts `prevent_destroy` on each thing, so a plan that would delete one fails |
+| **Left out** | What Terraform couldn't read or write, each with the reason. Often that's a missing right: Terraform needs more than Reader for a few things, like the keys of a storage account |
+| **Would still change** | If a setting can't be made to match, you see it, with the value now and the value after |
+| **Passwords** | Azure doesn't give them back. The code gets a variable that's never used, and Terraform is told to ignore it |
+| **Plan it with your state** | A plan next to everything else in the folder. This is optional |
+| **Propose it** | A draft pull request with the code and how it was checked. You see it in full before it's opened |
+
+Nothing in Azure changes until someone merges the pull request and applies it. Without a repo you can copy the code. It uses
+the same provider version as the folder's lock file, or version 4 if there is none. If RuneCloud couldn't read all your state files, it
+says so here and in the pull request, because two states looking after one thing undo each other.
 
 ## Plan
 
