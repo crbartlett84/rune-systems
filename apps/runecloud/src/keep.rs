@@ -1,7 +1,7 @@
 //! What stays on this PC. All of it is locked to this Windows account, because it describes a company's network.
 use crate::{inventory::{Inventory, Knowns}, rules::Rules};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
-use std::{path::{Path, PathBuf}, ptr::{null, null_mut}};
+use std::{path::{Path, PathBuf}, ptr::{null, null_mut}, sync::{Mutex, atomic::{AtomicU64, Ordering}}};
 use windows_sys::Win32::{Foundation::LocalFree, Security::Cryptography::*, System::Registry::*};
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)] #[serde(default)] pub struct Keep { pub tenant: String, pub rules: Option<PathBuf>, pub known: Knowns, /** Doesn't open saved plan files, so Terraform isn't missed. */ pub no_plans: bool, pub repos: Vec<crate::repos::Repo>, pub stores: Vec<crate::drift::Store>, /** The model to ask, if it's been turned on. A key here is locked with the rest. */ pub ai: crate::ask::Ai, pub watch: crate::watch::Wish, /** More boards to look for tasks on. */ pub boards: Vec<crate::repos::Repo>, /** May open draft pull requests and comment on tasks. */ pub propose: bool, /** Has a terminal along the bottom. */ pub terminal: bool, /** Who looks after what, by ID. */ pub owners: crate::owners::Said, /** May run an approved change. */ pub run: bool, /** Only runs code someone else approved. */ pub second: bool, /** Parts of Azure to look at by themselves, and the one that's on. */ pub focuses: Vec<crate::focus::Focus>, pub focus: Option<String>, /** What was said about the things on Today. */ pub held: crate::today::Holds, /** Lists the small things by themselves too. */ pub unfold: bool, /** What was picked for a new network design. */ pub wish: Option<crate::design::Wish>, /** The workspace that was asked last, and questions someone wrote. */ pub shop: String, pub asks: Vec<crate::law::Mine>, /** Where the rules of a new firewall will live, and what was decided about the old ones. */ pub home: crate::prune::Home, pub rules_said: crate::prune::Saids, /** Doesn't ask whether there's a newer version. */ pub no_news: bool }
@@ -19,7 +19,12 @@ impl Keep {
     pub fn rules(&self) -> Result<Rules, String> { if let Some(p) = &self.rules { return Rules::read(p); } match beside() { Some(p) => Rules::read(&p), None => Ok(Rules::default()) } }
 }
 pub fn beside() -> Option<PathBuf> { std::env::current_exe().ok()?.parent().map(|p: &Path| p.join("rules.json")).filter(|p| p.is_file()) }
-pub fn inventory() -> Result<Option<Inventory>, String> { load("inventory.dat") } pub fn keep_inventory(v: &Inventory) -> Result<(), String> { save("inventory.dat", v) }
+pub fn inventory() -> Result<Option<Inventory>, String> { load("inventory.dat") } pub fn keep_inventory(v: &Inventory) -> Result<(), String> { let n = ticket(); keep_if_newest(v, n) }
+/// Saving takes long enough to notice, so it's done in the background. Whoever took the last ticket wins, in whatever order they finish.
+static TICKET: AtomicU64 = AtomicU64::new(0); static SAVING: Mutex<()> = Mutex::new(());
+pub fn ticket() -> u64 { TICKET.fetch_add(1, Ordering::SeqCst) + 1 }
+pub fn keep_if_newest(v: &Inventory, n: u64) -> Result<(), String> { in_turn(n, || save("inventory.dat", v)) }
+fn in_turn(n: u64, f: impl FnOnce() -> Result<(), String>) -> Result<(), String> { let _one = SAVING.lock().unwrap_or_else(|e| e.into_inner()); if TICKET.load(Ordering::SeqCst) != n { return Ok(()); } f() }
 /// What Watch has noticed and already said.
 pub fn log() -> Result<crate::watch::Log, String> { Ok(load("watch.dat")?.unwrap_or_default()) } pub fn keep_log(l: &crate::watch::Log) -> Result<(), String> { save("watch.dat", l) }
 pub fn changes() -> Result<Vec<crate::tasks::Entry>, String> { Ok(load("changes.dat")?.unwrap_or_default()) } pub fn keep_changes(l: &Vec<crate::tasks::Entry>) -> Result<(), String> { save("changes.dat", l) }
@@ -65,7 +70,7 @@ pub fn keep_day(s: &crate::snaps::Snap) -> Result<Vec<crate::snaps::Day>, String
 pub fn day(d: &crate::snaps::Day) -> Result<crate::snaps::Snap, String> { let (f, day) = (day_file(d).ok_or("That isn't a day.")?, &d.day); let b = std::fs::read(&f).map_err(|e| format!("The snapshot from {day} couldn't be read: {e}"))?; crate::snaps::unpack(&unlock(&b).ok_or(format!("The snapshot from {day} couldn't be opened. It may belong to another Windows account."))?).map_err(|e| format!("The snapshot from {day} couldn't be opened. {e}")) }
 /// Begins both logs, and says a new session has.
 pub fn start_logs() -> Result<(), String> { let d = place().ok_or("Windows didn't say where to keep things.")?; let head: crate::logs::Head = load("audit.dat").ok().flatten().unwrap_or_default(); crate::logs::start(d.join("Logs"), head, Box::new(|h| save("audit.dat", h)))?; crate::logs::say(crate::logs::Level::Info, "start", concat!("RuneCloud ", env!("CARGO_PKG_VERSION"))); crate::logs::audit("Opened RuneCloud", concat!("Version ", env!("CARGO_PKG_VERSION")), "Done") }
-pub fn forget() -> Result<(), String> { let Some(p) = place() else { return Ok(()) }; for d in days().unwrap_or_default() { if let Some(f) = day_file(&d) { std::fs::remove_file(f).ok(); } } std::fs::remove_file(p.join("snapshots.dat")).ok(); match std::fs::remove_file(p.join("inventory.dat")) { Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(format!("It couldn't be deleted: {e}")), _ => Ok(()) } }
+pub fn forget() -> Result<(), String> { let _one = SAVING.lock().unwrap_or_else(|e| e.into_inner()); ticket(); let Some(p) = place() else { return Ok(()) }; for d in days().unwrap_or_default() { if let Some(f) = day_file(&d) { std::fs::remove_file(f).ok(); } } std::fs::remove_file(p.join("snapshots.dat")).ok(); match std::fs::remove_file(p.join("inventory.dat")) { Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(format!("It couldn't be deleted: {e}")), _ => Ok(()) } }
 fn wide(s: &str) -> Vec<u16> { s.encode_utf16().chain([0]).collect() }
 const RUN: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 fn line() -> Option<String> { Some(format!("\"{}\" --quiet", std::env::current_exe().ok()?.display())) }
@@ -94,3 +99,8 @@ pub fn in_start_menu() -> Result<(), String> {
 /// A file for the copy that's already open.
 pub fn pass_on(p: &Path) { if let Some(d) = place() { std::fs::create_dir_all(&d).ok(); std::fs::write(d.join("open-next.txt"), p.display().to_string()).ok(); } }
 pub fn passed_on() -> Option<PathBuf> { let f = place()?.join("open-next.txt"); let s = std::fs::read_to_string(&f).ok()?; std::fs::remove_file(f).ok(); Some(PathBuf::from(s.trim())).filter(|p| p.is_file()) }
+
+#[cfg(test)] mod tests {
+    use super::*;
+    #[test] fn an_old_save_never_lands_on_a_newer_one() { let (a, b) = (ticket(), ticket()); let mut did = vec![]; in_turn(b, || { did.push("new"); Ok(()) }).unwrap(); in_turn(a, || { did.push("old"); Ok(()) }).unwrap(); assert_eq!(did, ["new"]); ticket(); in_turn(b, || { did.push("after it was deleted"); Ok(()) }).unwrap(); assert_eq!(did.len(), 1); }
+}

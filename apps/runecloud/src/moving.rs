@@ -22,7 +22,7 @@ fn copy(id: &'static str, label: &'static str, t: String) -> Button { Button::ne
 impl RuneCloud {
     /// Works it all out again from the inventory.
     pub(super) fn remove(&mut self) {
-        let v = &mut self.inv; let have: HashSet<&str> = v.groups.iter().map(|g| g.id.as_str()).collect(); v.moving.groups.retain(|g| have.contains(g.as_str())); if !have.contains(v.moving.into.as_str()) { v.moving.into.clear(); } if !v.subs.iter().any(|s| s.id == v.moving.to) { v.moving.to.clear(); v.moving.into.clear(); }
+        let v = &mut *self.inv; let have: HashSet<&str> = v.groups.iter().map(|g| g.id.as_str()).collect(); v.moving.groups.retain(|g| have.contains(g.as_str())); if !have.contains(v.moving.into.as_str()) { v.moving.into.clear(); } if !v.subs.iter().any(|s| s.id == v.moving.to) { v.moving.to.clear(); v.moving.into.clear(); }
         self.moving.backs = moves::backups(&self.inv, secs()); self.fall(); self.moving.rows = steady::look(&self.inv); self.moving.look = if self.inv.moving.to.is_empty() { Look::default() } else { moves::look(&self.inv, &self.inv.moving) };
         if self.moving.from.is_none() { self.moving.from = self.inv.moving.groups.iter().next().and_then(|g| g.split('/').nth(2)).map(String::from); }
     }

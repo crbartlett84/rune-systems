@@ -15,7 +15,7 @@ impl RuneCloud {
         if self.fitting.busy.is_some() || self.inv.at == 0 { return; } self.fitting.busy = Some("Starting".into()); self.fitting.stop = Arc::default(); cx.notify(); let (v, cur, z, stop) = (self.inv.clone(), self.currency(), self.prices.clone(), self.fitting.stop.clone()); let halt = stop.clone(); let tenant = v.tenant.clone(); let told = Arc::new(Mutex::new("Starting".to_string())); let hear = told.clone();
         cx.spawn_in(w, async move |this, cx| {
             let task = cx.background_executor().spawn(async move { fit::gather(&az(), &v, &z, &cur, &stop, |s| *told.lock().unwrap() = s) }); let tick = cx.spawn({ let this = this.clone(); async move |cx| loop { cx.background_executor().timer(Duration::from_millis(250)).await; if this.update(cx, |a, cx| { let t = hear.lock().unwrap().clone(); if a.fitting.busy.as_ref().is_some_and(|b| *b != t) { a.fitting.busy = Some(t); cx.notify(); } }).is_err() { break; } } });
-            let f = task.await; drop(tick); this.update_in(cx, |a, w, cx| { a.fitting.busy = None; /* Half an answer isn't kept. */ if a.inv.tenant == tenant && !halt.load(Ordering::Relaxed) { a.inv.fit = f; if let Err(e) = keep::keep_inventory(&a.inv) { w.push_notification(Notification::error(e), cx); } a.refit(); if a.page == Page::Reports { a.report(w, cx); } } cx.notify(); }).ok();
+            let f = task.await; drop(tick); this.update_in(cx, |a, w, cx| { a.fitting.busy = None; /* Half an answer isn't kept. */ if a.inv.tenant == tenant && !halt.load(Ordering::Relaxed) { a.inv.fit = f; a.save_inventory(w, cx); a.refit(); if a.page == Page::Reports { a.report(w, cx); } } cx.notify(); }).ok();
         }).detach();
     }
     fn size_row(&self, k: usize, r: &Row, cur: &str, cx: &mut Context<Self>) -> Div {
