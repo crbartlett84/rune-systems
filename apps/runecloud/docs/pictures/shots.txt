@@ -1,0 +1,633 @@
+; Takes every picture in the readme and the runbook, in a build made with --features drive. take.ps1 reads this.
+; A line with = starts a fresh copy: its name, the made-up Azure it gets, the size of the window, and whether it's the demo.
+; Changes that start Terraform or PowerShell can't be made in the demo, so those use the made-up Azure without it.
+= home across 1320x1026 demo
+shot home
+click label:"What to do about terraform-pipeline ends in 9 days"
+wait 500
+shot needs-you
+= focus across 1320x1026 demo
+click id:focus
+wait 500
+click id:focus-new
+wait 400
+type Payroll
+click id:focus-sub-sub-payroll-nonprod-001
+wait 400
+shot focus-make
+click id:focus-keep
+wait 900
+click id:part-home
+wait 700
+shot focus
+= explore across 1320x1026 demo
+click id:part-explore
+wait 400
+click id:inventory
+wait 800
+shot inventory
+click label:"kv-hub-certs-001"
+wait 700
+shot inventory-one
+click id:close-detail
+wait 300
+click id:inv-owners
+wait 700
+shot owners
+click id:blind
+wait 800
+shot blind-spots
+click id:history
+wait 1500
+click id:since-week
+wait 1500
+shot history
+click id:sunset
+wait 1500
+shot retirements
+click id:law
+wait 2500
+click label:"What did the firewall turn away?"
+wait 500
+click id:ask-logs
+wait 2500
+shot logs
+click label:"What's kept"
+wait 2500
+shot logs-kept
+click label:"Who sends logs"
+wait 700
+click id:tell-go
+wait 3500
+shot logs-senders
+= network across 1320x1026 demo
+click id:part-explore
+wait 300
+click id:network
+wait 1800
+shot network
+click label:"vnet-payroll-dev-001"
+wait 700
+shot network-one
+click id:net-walls
+wait 1000
+click label:"Connect to it" nth=1
+wait 400
+click label:"Its management address"
+type pa-contoso-01.contoso.example
+click label:"API key"
+type made-up-key
+click id:wall-go
+wait 2500
+click id:rules-false-0
+wait 600
+shot firewalls
+click id:net-reach
+wait 500
+click label:"From"
+type vm-partner-01
+key enter
+wait 300
+click label:"To"
+type vm-report-01
+key enter
+wait 300
+click label:"Port"
+key ctrl-a
+type 1433
+key enter
+wait 1200
+scroll 760 600 0 -900
+click id:ask-wall
+wait 1800
+shot reach
+click id:net-rules
+wait 1000
+click id:rules-use
+wait 3500
+shot rules
+click id:net-room
+wait 800
+click id:plan-guess
+wait 900
+click id:plan-find
+wait 800
+shot plan
+click id:net-names
+wait 1500
+shot private
+= security across 1320x1026 demo
+click id:part-security
+wait 1200
+click label:"Defender Machines should have their serious holes patched"
+wait 500
+shot security
+click id:guard-cover
+wait 700
+shot protected
+click id:comply
+wait 900
+click id:comply-read
+wait 6000
+click id:rule-6.1.1.1
+wait 500
+click id:excuse-6.1.1.1-0
+wait 400
+type The test subscription goes away in March
+wait 300
+shot compliance
+click id:say-30
+wait 300
+click id:std-ground
+wait 900
+shot ground
+click id:access
+wait 800
+click id:access-read
+wait 5000
+shot access
+click id:access-who
+wait 600
+click label:"Priya Nair"
+wait 500
+shot access-who
+click label:"Pick" nth=1
+wait 400
+click id:picked-go
+wait 3000
+shot take-away
+= costs across 1320x1026 demo
+click id:part-costs
+wait 1200
+shot costs
+click id:costs-tidy
+wait 900
+click label:"disk-payroll-old-data"
+wait 500
+shot clean-up
+click label:"Write to them" nth=0
+wait 800
+shot letter
+click id:letter-close
+wait 400
+click id:costs-sizes
+wait 800
+click id:read-sizes
+wait 5000
+click label:"vm-payroll-02"
+wait 600
+shot sizes
+= watch across 1320x1026 demo
+click id:watch
+wait 900
+click id:office-open
+wait 600
+click label:"Application ID"
+type 1b2c3d4e-0000-0000-0000-000000000000
+click id:office-go
+wait 4000
+click label:"Some people's mail is arriving late"
+wait 500
+shot watch-365
+click id:watch-on
+wait 1800
+shot watch
+= tasks across 1320x1026 demo
+click id:part-change
+wait 2500
+shot tasks
+click label:"Let the hub network use our own DNS"
+wait 900
+click id:work-out
+wait 1500
+shot task-send
+click id:out-yes
+wait 7000
+shot task-draft
+scroll 900 600 0 -5000
+wait 400
+click id:offer
+wait 700
+scroll 900 600 0 -5000
+wait 400
+shot task-offer
+= change across 1320x1026 demo
+click id:part-change
+wait 400
+click id:repos
+wait 1200
+shot repos
+click id:drift
+wait 1200
+shot drift
+scroll 800 600 0 -9000
+wait 300
+click id:adopt-11111111-aaaa-4000-8000-000000000002/rg-payroll-dev
+wait 900
+scroll 800 400 0 -9000
+click label:"contoso/Cloud Team/payroll"
+wait 2500
+scroll 800 400 0 -9000
+click id:adopt-write
+wait 3500
+scroll 800 400 0 9000
+wait 400
+shot take-over
+click id:start
+wait 900
+shot start-new
+click label:"Name"
+type Orders
+click id:new-Prod
+wait 300
+click id:how-copy
+wait 600
+click id:new-repo-contoso/platform
+wait 2500
+scroll 700 700 0 -3000
+click id:like-landing-zones/lz-payroll-nonprod.yaml
+wait 900
+scroll 700 700 0 -3000
+click id:new-write
+wait 1500
+scroll 700 700 0 -3000
+wait 500
+shot start
+click id:plan
+wait 900
+shot plan-open
+= within across 1320x1026 demo
+click id:part-migrate
+wait 500
+click id:move
+wait 900
+click label:"rg-hub-security, 4"
+wait 300
+click label:"sub-payroll-nonprod-001" nth=1
+wait 400
+click label:"rg-payroll-dev"
+wait 400
+click id:ask-azure
+wait 3500
+shot move
+click id:tab-across
+wait 900
+click id:cross-look
+wait 2500
+click id:cross-sub-44444444-dddd-4000-8000-000000000004
+wait 2500
+click id:cross-net-vnet-apps
+wait 400
+click id:cross-group-rg-apps
+wait 400
+click label:"vm-payroll-01"
+click label:"vm-payroll-02"
+wait 500
+shot across-pick
+click id:tab-backups
+wait 800
+shot backups
+click id:tab-recovery
+wait 900
+shot recovery
+click id:tab-zones
+wait 900
+shot zones
+click id:tab-room
+wait 900
+shot room
+= exit across 1320x1026 demo
+click id:part-migrate
+wait 400
+click id:exit
+wait 800
+click id:exit-start
+wait 800
+click id:exit-row-0
+wait 500
+click id:one-way-Move
+wait 300
+click id:one-wave-1
+wait 300
+click id:one-to-sub-hub-prod-001
+wait 500
+shot exit
+= migrate across 1320x1026 demo
+click id:part-migrate
+wait 600
+shot migrate-start
+click id:vm-open
+wait 600
+click label:"Address"
+type vcenter.contoso.example
+click label:"Name"
+type reader@vsphere.local
+click label:"Password"
+type made-up & <good>
+wait 300
+shot migrate-sign-in
+click id:vm-go
+wait 2500
+click id:vm-trust
+wait 6000
+shot migrate
+click id:vm-aria
+wait 600
+click label:"Address"
+type aria.contoso.example
+click label:"Name"
+type reader
+click label:"Password"
+type made-up & <good>
+click id:vm-go
+wait 2500
+click id:vm-trust
+wait 6000
+click id:trip-tight
+wait 500
+click id:trip-all
+wait 600
+click label:"erp-app-01"
+wait 500
+shot migrate-aria
+click id:trip-waves
+wait 700
+shot migrate-waves
+click id:trip-pay
+wait 800
+click id:pay-r3
+wait 1500
+shot migrate-paying
+= ready across 1320x1026 demo
+click id:part-migrate
+wait 500
+click id:trip-ready
+wait 2500
+shot ready
+= reports across 1320x1026 demo
+click id:part-reports
+wait 1800
+click id:report-Month
+wait 1200
+click id:opening-draft
+wait 800
+click id:opening-yes
+wait 3500
+shot report
+= ask across 1320x1026 demo
+click id:ask
+wait 900
+click id:topic-Drift
+wait 400
+click label:"Your question"
+type What should I do about the DNS change on the payroll network?
+key enter
+wait 1200
+shot ask-send
+click id:draft-yes
+wait 4500
+shot ask
+= settings across 1320x1026 demo
+click id:settings
+wait 900
+shot settings
+click id:signed
+wait 1200
+shot setup
+key ctrl-l
+wait 1000
+shot audit
+= design cut 1320x1026 demo
+click id:part-explore
+wait 300
+click id:network
+wait 1800
+click id:net-design
+wait 700
+click label:"vhub-secure-central"
+wait 300
+click id:wall-Cloud
+wait 300
+click id:design-go
+wait 2500
+scroll 700 700 0 -500
+wait 400
+shot design
+scroll 700 700 0 9000
+click id:design-build
+wait 2500
+click id:kept-save
+wait 3500
+click id:test-suggest
+wait 1500
+click id:cut-home-Stack
+wait 400
+click label:"contoso/platform"
+wait 2500
+shot build
+= hub wan 1320x900 demo
+click id:part-explore
+wait 300
+click id:network
+wait 1800
+click id:net-reach
+wait 400
+click label:"From"
+type vm-claims
+key enter
+wait 300
+click label:"To"
+type vm-letters
+key enter
+wait 300
+click label:"Port"
+key ctrl-a
+type 443
+key enter
+wait 1200
+shot hub
+= six six 1320x740 demo
+click id:part-explore
+wait 300
+click id:network
+wait 1800
+click id:net-reach
+wait 400
+click label:"From"
+type vm-dual-old
+key enter
+wait 300
+click label:"To"
+type Internet
+key enter
+wait 300
+click label:"Port"
+key ctrl-a
+type 443
+key enter
+wait 800
+click id:ip-six
+wait 1200
+shot six
+= ngfw ngfw 1320x900 demo
+click id:part-explore
+wait 300
+click id:network
+wait 1800
+click id:net-walls
+wait 900
+click id:rules-true-1
+wait 600
+shot ngfw
+= haul haul 1320x1026 real
+key ctrl-shift-m
+wait 800
+click id:vm-open
+wait 600
+click label:"Address"
+type vcenter.contoso.example
+click label:"Name"
+type reader@vsphere.local
+click label:"Password"
+type made-up & <good>
+click id:vm-go
+wait 2500
+click id:vm-trust
+wait 6000
+click id:trip-haul
+wait 800
+click id:haul-look
+wait 3500
+click label:"payroll-web-02, Copied and kept up to date, not tested"
+wait 600
+shot haul
+= runs none 1320x1026 real
+key ctrl-6
+wait 600
+click label:"Repo address"
+type https://github.com/contoso/landing
+key enter
+wait 5000
+key ctrl-r
+wait 800
+click id:new-change
+wait 1500
+shot change-new
+click id:make-plan
+wait 30000
+shot change-plan
+scroll 900 600 0 -3000
+wait 300
+click id:may-run
+wait 500
+scroll 900 600 0 -3000
+wait 300
+click label:"Type to approve"
+type test_address
+wait 300
+shot change-approve
+click id:approve
+wait 1500
+scroll 900 600 0 -3000
+wait 300
+click id:run-it
+wait 4000
+shot change-running
+wait 28000
+shot change-done
+= script none 1320x1026 real
+key ctrl-6
+wait 600
+click label:"Repo address"
+type https://github.com/contoso/platform
+key enter
+wait 800
+click label:"Repo address"
+type https://dev.azure.com/contoso/Cloud%20Team/_git/payroll
+key enter
+wait 5000
+key ctrl-8
+wait 500
+click id:ai-setup
+wait 2500
+click label:"claude-sonnet"
+wait 300
+click id:ai-on
+wait 2500
+key ctrl-t
+wait 2500
+click label:"Restart vm-payroll-03"
+wait 900
+click id:work-out
+wait 1500
+click id:out-yes
+wait 6000
+shot script-draft
+scroll 900 600 0 -3000
+wait 300
+click id:script-run
+wait 3500
+scroll 900 600 0 -4000
+wait 300
+click id:may-run
+wait 500
+scroll 900 600 0 -4000
+wait 300
+click id:approve
+wait 1200
+scroll 900 600 0 -4000
+wait 300
+click id:run-it
+wait 14000
+shot script
+= production none 1320x1026 real
+key ctrl-m
+wait 900
+click label:"rg-hub-security, 4"
+wait 300
+click label:"sub-payroll-nonprod-001" nth=1
+wait 400
+click label:"rg-payroll-dev"
+wait 400
+click id:ask-azure
+wait 3500
+click id:take-move
+wait 2500
+shot move-change
+key ctrl-6
+wait 600
+click label:"Repo address"
+type https://github.com/contoso/landing
+key enter
+wait 5000
+key ctrl-r
+wait 800
+click id:new-change
+wait 1500
+click label:"prod"
+wait 500
+click id:make-plan
+wait 30000
+scroll 900 600 0 -700
+wait 400
+shot change-request
+= terminal none 1320x820 real
+key ctrl-9
+wait 700
+scroll 700 600 0 -1500
+wait 300
+click id:may-terminal
+wait 600
+key ctrl-1
+wait 400
+click id:terminal
+wait 4000
+type cd C:\
+key enter
+wait 300
+type cls
+key enter
+wait 600
+type az account show
+wait 400
+shot terminal

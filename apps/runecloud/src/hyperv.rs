@@ -38,10 +38,10 @@ fn ask(shell: &Path, script: &str, l: &Login, vmm: bool, now: i64, stop: &Atomic
     let mut stopped = false; let r = heard(std::iter::from_fn(|| loop { if stop.load(Ordering::Relaxed) { stopped = true; return None; } match rx.recv_timeout(std::time::Duration::from_millis(200)) { Ok(l) => return Some(l), Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {} Err(_) => return None } }), vmm, now, say); if stopped { k.kill().ok(); k.wait().ok(); return Err(Trouble::Stopped); } k.wait().ok(); let w = wrong.join().unwrap_or_default(); r.map_err(|e| match e { Trouble::Said(s) if s.starts_with("PowerShell stopped") && !w.trim().is_empty() => Trouble::Said(format!("{s} It said: {}", w.trim().chars().take(300).collect::<String>())), e => e })
 }
 
-#[cfg(any(test, feature = "pretend"))] /// Stands in for Hyper-V: the same words the script asks, answered from a made-up cluster.
+/// Stands in for Hyper-V: the same words the script asks, answered from a made-up cluster.
 pub const STAND_IN: &str = include_str!("../tests/hyperv/stand-in.ps1");
 /// The made-up cluster, read by the real script. Where there's no PowerShell, what it said last time.
-#[cfg(any(test, feature = "pretend"))] pub fn pretend(l: &Login, vmm: bool, now: i64, say: &dyn Fn(String)) -> Result<Plan, Trouble> { match tools::power_at() { Some((at, _)) => ask(&at, &format!("{STAND_IN}\n{SCRIPT}"), l, vmm, now, &AtomicBool::new(false), say), None => Err(Trouble::Said("There's no PowerShell on this PC.".into())) } }
+pub fn pretend(l: &Login, vmm: bool, now: i64, say: &dyn Fn(String)) -> Result<Plan, Trouble> { match tools::power_at() { Some((at, _)) => ask(&at, &format!("{STAND_IN}\n{SCRIPT}"), l, vmm, now, &AtomicBool::new(false), say), None if crate::demo::on() => Err(Trouble::Said(format!("{} Reading Hyper-V needs PowerShell.", crate::demo::NO))), None => Err(Trouble::Said("There's no PowerShell on this PC.".into())) } }
 
 #[cfg(test)] mod tests {
     use super::*;

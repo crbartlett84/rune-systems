@@ -48,7 +48,7 @@ pub fn agent() -> Agent { agent_for(90, 120) }
 /// The same, for answers that take a while: how many seconds to wait for it to start, and to finish.
 pub fn agent_for(start: u64, finish: u64) -> Agent {
     let tls = TlsConfig::builder().provider(TlsProvider::NativeTls).root_certs(RootCerts::PlatformVerifier).build();
-    Agent::config_builder().middleware(crate::logs::web).tls_config(tls).http_status_as_error(false).max_redirects(0).max_redirects_will_error(false).timeout_connect(Some(Duration::from_secs(10))).timeout_recv_response(Some(Duration::from_secs(start))).timeout_recv_body(Some(Duration::from_secs(finish))).user_agent(concat!("RuneCloud/", env!("CARGO_PKG_VERSION"))).build().into()
+    Agent::config_builder().middleware(crate::demo::web).middleware(crate::logs::web).tls_config(tls).http_status_as_error(false).max_redirects(0).max_redirects_will_error(false).timeout_connect(Some(Duration::from_secs(10))).timeout_recv_response(Some(Duration::from_secs(start))).timeout_recv_body(Some(Duration::from_secs(finish))).user_agent(concat!("RuneCloud/", env!("CARGO_PKG_VERSION"))).build().into()
 }
 /// Where tokens come from, given what they're for.
 pub type Tokens = Box<dyn Fn(&str) -> Result<String, String> + Send + Sync>;

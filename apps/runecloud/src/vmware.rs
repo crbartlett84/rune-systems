@@ -29,12 +29,12 @@ impl Vc {
         Ok(Self { kind, host: host.to_lowercase(), port, plain: false, print, line: None, cookie: String::new(), service: BTreeMap::new(), name: String::new(), center: false })
     }
     /// Tests only, on this PC and without a certificate.
-    #[cfg(any(test, feature = "pretend"))] pub fn pretend(port: u16) -> Self { Self { plain: true, ..Self::new(&format!("127.0.0.1:{port}"), None).unwrap() } }
+    pub fn pretend(port: u16) -> Self { Self { plain: true, ..Self::new(&format!("127.0.0.1:{port}"), None).unwrap() } }
     pub(crate) fn host(&self) -> (&str, bool, u16) { (&self.host, self.plain, self.port) }
     /// The certificate someone checked, if Windows doesn't trust this one.
     pub(crate) fn trusted(&self) -> Option<&String> { self.print.as_ref() }
     fn connect(&self) -> Res<Box<dyn Line>> {
-        let far = |e: std::io::Error| Trouble::Said(format!("{} couldn't be reached: {e}. Check the address, and that this PC can get to it.", self.host)); let tcp = || -> Res<TcpStream> { let l: Vec<_> = (self.host.as_str(), self.port).to_socket_addrs().map_err(far)?.collect(); let mut last = None; for a in l { match TcpStream::connect_timeout(&a, Duration::from_secs(10)) { Ok(s) => { s.set_read_timeout(Some(Duration::from_secs(120))).ok(); s.set_write_timeout(Some(Duration::from_secs(30))).ok(); return Ok(s); } Err(e) => last = Some(e) } } Err(last.map_or("That address has no machine behind it.".into(), far)) };
+        let far = |e: std::io::Error| Trouble::Said(format!("{} couldn't be reached: {e}. Check the address, and that this PC can get to it.", self.host)); let tcp = || -> Res<TcpStream> { let l: Vec<_> = (self.host.as_str(), self.port).to_socket_addrs().map_err(far)?.collect(); let mut last = None; for a in l { match crate::demo::dial(&a, Duration::from_secs(10)) { Ok(s) => { s.set_read_timeout(Some(Duration::from_secs(120))).ok(); s.set_write_timeout(Some(Duration::from_secs(30))).ok(); return Ok(s); } Err(e) => last = Some(e) } } Err(last.map_or("That address has no machine behind it.".into(), far)) };
         if self.plain { return Ok(Box::new(tcp()?)); } let bad = |e: String| Trouble::Said(format!("{} doesn't offer a secure connection that Windows can use: {e}", self.host));
         // First the ordinary way. Nothing has been sent yet when this fails.
         if self.print.is_none() { let c = native_tls::TlsConnector::builder().min_protocol_version(Some(native_tls::Protocol::Tlsv12)).build().map_err(|e| bad(e.to_string()))?; if let Ok(s) = c.connect(&self.host, tcp()?) { return Ok(Box::new(s)); } }

@@ -5,7 +5,7 @@ use crate::vmware::{Line, Res, Trouble, Vc, kid, text, xml};
 use roxmltree::{Document, Node};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::{collections::{BTreeMap, HashMap}, fs::File, io::{Read, Seek, SeekFrom, Write}, net::{TcpStream, ToSocketAddrs}, path::Path, sync::atomic::{AtomicBool, Ordering}, time::{Duration, Instant}};
+use std::{collections::{BTreeMap, HashMap}, fs::File, io::{Read, Seek, SeekFrom, Write}, net::ToSocketAddrs, path::Path, sync::atomic::{AtomicBool, Ordering}, time::{Duration, Instant}};
 
 /// Microsoft's own link to the newest one, and its page with what it should add up to.
 pub const FROM: &str = "https://go.microsoft.com/fwlink/?linkid=2191954"; pub const PAGE: &str = "https://learn.microsoft.com/en-us/azure/migrate/migrate-appliance?view=migrate&accept=text/markdown";
@@ -65,7 +65,7 @@ fn task(z: &mut Vc, id: &str) -> Result<(), String> { let mut lost = 0; for _ in
 
 /// A connection to the host that takes the file. It has to show the certificate that vCenter said it would.
 fn door(z: &Vc, host: &str, port: u16, thumb: &str) -> Result<Box<dyn Line>, String> {
-    let far = |e: std::io::Error| format!("{host} couldn't be reached: {e}. This PC needs to get to that host on port {port}, not only to vCenter."); let mut s = None; let mut last = None; for a in (host, port).to_socket_addrs().map_err(far)? { match TcpStream::connect_timeout(&a, Duration::from_secs(10)) { Ok(t) => { s = Some(t); break; } Err(e) => last = Some(e) } } let s = s.ok_or_else(|| last.map_or(format!("{host} has no address."), far))?; s.set_read_timeout(Some(Duration::from_secs(600))).ok(); s.set_write_timeout(Some(Duration::from_secs(120))).ok(); if z.host().1 { return Ok(Box::new(s)); }
+    let far = |e: std::io::Error| format!("{host} couldn't be reached: {e}. This PC needs to get to that host on port {port}, not only to vCenter."); let mut s = None; let mut last = None; for a in (host, port).to_socket_addrs().map_err(far)? { match crate::demo::dial(&a, Duration::from_secs(10)) { Ok(t) => { s = Some(t); break; } Err(e) => last = Some(e) } } let s = s.ok_or_else(|| last.map_or(format!("{host} has no address."), far))?; s.set_read_timeout(Some(Duration::from_secs(600))).ok(); s.set_write_timeout(Some(Duration::from_secs(120))).ok(); if z.host().1 { return Ok(Box::new(s)); }
     let same = host.eq_ignore_ascii_case(z.host().0); let print = z.trusted().filter(|_| same); let known = !thumb.is_empty() || print.is_some(); let c = native_tls::TlsConnector::builder().min_protocol_version(Some(native_tls::Protocol::Tlsv12)).danger_accept_invalid_certs(known).danger_accept_invalid_hostnames(known).build().map_err(|e| e.to_string())?; let s = c.connect(host, s).map_err(|e| format!("{host} doesn't offer a secure connection that Windows trusts: {e}"))?; if !known { return Ok(Box::new(s)); }
     let der = s.peer_certificate().ok().flatten().and_then(|c| c.to_der().ok()).ok_or(format!("{host} showed no certificate."))?; let old: String = { use sha1::Digest as _; sha1::Sha1::digest(&der).iter().map(|b| format!("{b:02X}")).collect::<Vec<_>>().join(":") }; let new = crate::vmware::fingerprint(&der); if thumb.eq_ignore_ascii_case(&old) || thumb.eq_ignore_ascii_case(&new) || thumb.is_empty() && print == Some(&new) { Ok(Box::new(s)) } else { Err(format!("{host} showed another certificate than vCenter said it would. Nothing was sent to it.")) }
 }

@@ -11,6 +11,7 @@ use std::{borrow::Cow, path::PathBuf, sync::{Arc, Mutex, OnceLock, atomic::{Atom
 const PROMPT: &str = "$global:RuneCloudPrompt = $function:prompt; function global:prompt { $n = ''; if (Get-Module Az.Accounts) { try { $n = (Get-AzContext).Subscription.Name } catch {} }; $Host.UI.RawUI.WindowTitle = 'runecloud|' + $n; & $global:RuneCloudPrompt }";
 /// The shells on this PC, the best first.
 pub fn shells() -> Vec<Shell> {
+    if crate::demo::on() { return vec![]; }
     let mut o = vec![]; if let Some(path) = tools::find(Kind::PowerShell) { o.push(Shell { name: "PowerShell 7", is: Is::Power, path }); }
     #[cfg(windows)] if let Some(s) = std::env::var_os("SystemRoot").map(|r| PathBuf::from(r).join("System32")) { for (name, is, p) in [("Windows PowerShell", Is::Power, s.join(r"WindowsPowerShell\v1.0\powershell.exe")), ("Command Prompt", Is::Cmd, s.join("cmd.exe"))] { if p.is_file() { o.push(Shell { name, is, path: p }); } } }
     #[cfg(not(windows))] o.push(Shell { name: "bash", is: Is::Bash, path: "/bin/bash".into() }); o

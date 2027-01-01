@@ -7,7 +7,7 @@ static FAMILY: LazyLock<Option<String>> = LazyLock::new(|| { let mut b = [0u16; 
 /// The package's name, when this is a packaged copy.
 pub fn family() -> Option<&'static str> { FAMILY.as_deref() }
 /// What Windows calls the app. The part after the ! is its ID in Package.appxmanifest.
-pub fn identity() -> String { family().map_or(crate::keep::APP.into(), |f| format!("{f}!RuneCloud")) }
+pub fn identity() -> String { if crate::demo::on() { return format!("{}.Demo", crate::keep::APP); } family().map_or(crate::keep::APP.into(), |f| format!("{f}!RuneCloud")) }
 /// Where its settings go. Written by its full path, so File Explorer and a person can find it too.
 pub fn place() -> Option<PathBuf> { Some(PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join("Packages").join(family()?).join("LocalState").join("RuneCloud")) }
 /// Brings the settings of the copy from the zip along, once. That copy's own stay where they are.

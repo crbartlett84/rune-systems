@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 pub struct Asking { chat: Vec<(Turn, Option<End>)>, live: Option<String>, stop: Arc<AtomicBool>, run: usize, topics: Vec<Topic>, /** What would go out, waiting for a yes. */ draft: Option<(String, Arc<Vec<String>>)>, say: Entity<TextareaState>, swaps: Swaps, end: ScrollHandle, seen: UniformListScrollHandle, form: Option<Form>, fields: [Entity<InputState>; 3], pub _subs: Vec<Subscription> }
 struct Form { ai: Ai, trying: bool, bad: Option<String>, models: Option<(Vec<Deployment>, Vec<String>)>, finding: bool }
-#[cfg(not(feature = "pretend"))] pub(super) fn fit(a: Ai) -> Ai { a } #[cfg(feature = "pretend")] pub(super) fn fit(a: Ai) -> Ai { Ai { fake: if made_up() { FAKE.get_or_init(cloud::pretend::Azure::start).base.clone() } else { String::new() }, ..a } }
+pub(super) fn fit(a: Ai) -> Ai { Ai { fake: if made_up() { FAKE.get_or_init(cloud::pretend::Azure::start).base.clone() } else { String::new() }, ..a } }
 /// Every line, with long ones folded, so nothing is out of sight.
 pub(super) fn fold(s: &str) -> Vec<String> {
     let mut o = vec![]; for l in s.lines() { let c: Vec<char> = l.chars().collect(); let mut at = 0; loop { let left = c.len() - at; if left <= 120 { o.push(c[at..].iter().collect()); break; } let n = c[at..at + 120].iter().rposition(|x| *x == ' ').filter(|n| *n > 60).map_or(120, |n| n + 1); o.push(c[at..at + n].iter().collect()); at += n; } } o

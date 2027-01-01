@@ -14,7 +14,7 @@ fn odd() -> Trouble { "That address answered, but not like Aria Operations.".int
 
 impl Ops {
     pub fn new(address: &str, print: Option<String>) -> Result<Self, String> { Ok(Self { vc: Vc::of(NAME, address, print).map_err(|_| "Give the address of Aria Operations, like aria.contoso.com.")?, token: String::new(), old: false }) }
-    #[cfg(any(test, feature = "pretend"))] pub fn pretend(port: u16) -> Self { let mut vc = Vc::pretend(port); vc.kind = NAME; Self { vc, token: String::new(), old: false } }
+    pub fn pretend(port: u16) -> Self { let mut vc = Vc::pretend(port); vc.kind = NAME; Self { vc, token: String::new(), old: false } }
     fn ask(&mut self, how: &str, path: &str, body: Option<&Value>) -> Res<Value> {
         let b = body.map_or(String::new(), Value::to_string); let first = format!("{how} /suite-api/api/{path}"); let heads = |s: &Self| format!("Content-Type: application/json\r\nAccept: application/json\r\n{}", if s.token.is_empty() { String::new() } else { format!("Authorization: {} {}\r\n", if s.old { "vRealizeOpsToken" } else { "OpsToken" }, s.token) }); let enter = path.starts_with("auth/token/acquire");
         // A line left open may have been closed at the other end. Everything but signing in can be asked again.

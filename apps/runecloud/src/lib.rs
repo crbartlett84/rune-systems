@@ -28,6 +28,6 @@ pub mod tasks; pub mod sheet; pub mod tidy;
 pub mod term;
 pub mod tools;
 pub mod vmware; pub mod watch;
-#[cfg(any(test, feature = "pretend"))] pub mod pretend; #[cfg(any(test, feature = "pretend"))] pub mod pretend_across;
+pub mod pretend; pub mod demo; pub mod pretend_across;
 #[cfg(windows)] pub mod keep; #[cfg(windows)] pub mod store;
 #[cfg(windows)] pub mod shell;

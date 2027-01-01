@@ -8,6 +8,17 @@ open draft pull requests. Another lets it run a change you've read and approved.
 
 Every picture here is of Contoso, a company that doesn't exist.
 
+**How do I…?** The [runbook](docs/runbook/README.md) has every feature step by step, with pictures. This page explains how each part works and where its limits are.
+
+## The demo
+
+Choose **Look around with made-up data** to try all of it without Azure. It's on Home and Setup until RuneCloud has read something, and in Settings
+after that. Or run `RuneCloud.exe --demo`. A second window opens, marked **Demo**, and reads a company called Contoso that doesn't exist.
+
+The demo can't reach anything but your own PC. It has settings of its own, which it empties each time it starts, and it doesn't use your sign-in. It
+doesn't start other programs either, so Terraform, scripts, Hyper-V and the terminal don't work in it. It says so where you'd use them.
+
+
 ## Setup
 
 The first time, RuneCloud opens on **Setup**, which checks three things and can do each for you:
@@ -37,7 +48,7 @@ day, a week or a month, or notes who has it. A line that changes comes back. Thi
 
 ### Focus
 
-![Home, showing only the payroll subscription: 36 of 94 resources, with its own list, costs and changes](docs/focus.webp)
+![Home, showing only the payroll subscription: 40 of 122 resources, with its own list, costs and changes](docs/focus.webp)
 
 **Everything**, beside the name at the top, or Ctrl+Shift+F. A focus is a name for some subscriptions, resource groups or tags. While
 it's on, Today, Inventory, History, Blind spots, Findings, Compliance, Costs and Drift show only that part. Findings that aren't about one
@@ -237,7 +248,7 @@ Without them, everything else still works, and Blind spots says what's missing.
 
 **Firewalls** shows what the firewalls on your routes let through.
 
-![An Azure Firewall with 7 rules, an address RuneCloud has no rules for, and a Palo Alto with its rules listed](docs/firewalls.webp)
+![An Azure Firewall with 16 rules, an address RuneCloud has no rules for, and a Palo Alto with its rules listed](docs/firewalls.webp)
 
 - **Azure Firewall** rules are read with everything else: the policy, the one above it, and older rules kept on the firewall
   itself. If you can't see all of them, it says so and answers can't tell.
@@ -637,7 +648,7 @@ Azure PowerShell has a sign-in of its own. RuneCloud checks that it's the same p
 
 ### Production
 
-![A production change request, partly filled in from the plan](docs/change-request.webp)
+![A production change request, with the plan and the way back filled in by RuneCloud](docs/change-request.webp)
 
 A change is production if a subscription it touches has a name like production, or is one RuneCloud can't see. You can also say it is, but not that it isn't. It then needs a change request:
 
@@ -671,7 +682,7 @@ Pick some resource groups and where they're going. RuneCloud works out:
 
 **Ask Azure if it would work** sends the move to Azure's own check, which changes nothing and has the last word. It needs an existing resource group to land in, and permission to move things in both places.
 
-![Azure has checked a move of two key vaults and says it would work](docs/move.webp)
+![Azure has checked a move of a resource group with two key vaults in it, and says it would work](docs/move.webp)
 
 **Read it over and move it** takes a move Azure agreed to over to Changes, where it goes through the same steps as any other change:
 
@@ -1012,6 +1023,6 @@ Neither holds sign-ins, keys, secret values, what's in a file, or what was said 
 ## What it leaves on the PC
 
 The last inventory, who has access if you've read that, a snapshot of each day, the owners you set, what you said about compliance checks, your address plan and what's held in it, subscriptions you're emptying and what you decided, changes you've planned and run, machines on their way to another tenant with the addresses their new disks are written through, costs and repos read, your settings, the blind spots you know about, an AI key if you gave one, the rules of firewalls you've added and any key you chose to keep, what Watch has mentioned, and the change log, in `%APPDATA%\Rune Systems\RuneCloud`, locked to your
-Windows account. Sign-ins stay with the Azure CLI and the GitHub CLI, apart from ones you ask it to remember. It asks key vaults for names and dates, never values. Turning Watch on adds a Start menu shortcut, because Windows only shows notifications from programs that have one.
+Windows account. Sign-ins stay with the Azure CLI and the GitHub CLI, apart from ones you ask it to remember. It asks key vaults for names and dates, never values. The demo keeps its own things in `RuneCloud demo` in your temporary folder. Turning Watch on adds a Start menu shortcut, because Windows only shows notifications from programs that have one.
 
 Free and open source under the GPL v3.

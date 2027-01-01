@@ -31,7 +31,8 @@ fn folders() -> Vec<PathBuf> {
 }
 /// Winget's own entry is a stand-in that can be run but not looked at, so being there has to be enough.
 pub fn find(k: Kind) -> Option<PathBuf> {
-    #[cfg(feature = "pretend")] if std::env::var("RUNECLOUD_WITHOUT").is_ok_and(|x| x.split(',').any(|x| x == k.name())) { return None; }
+    if crate::demo::on() { return None; }
+    #[cfg(feature = "drive")] if std::env::var("RUNECLOUD_WITHOUT").is_ok_and(|x| x.split(',').any(|x| x == k.name())) { return None; }
     folders().into_iter().map(|d| d.join(k.file())).find(|p| if k == Kind::Winget { p.symlink_metadata().is_ok() } else { p.is_file() })
 }
 /// Ready to run without a window, or none if it isn't here.
@@ -73,9 +74,9 @@ pub fn install(k: Kind) -> Result<(), String> {
 }
 /// Azure PowerShell. It's optional, and its sign-in is its own, apart from the Azure CLI's.
 #[derive(Debug, Clone, Default, PartialEq)] pub struct Power { /** PowerShell 7, or the one that comes with Windows. */ pub seven: bool, pub shell: String, pub module: String, /** The old module, which can't share a PowerShell with the new one. */ pub old: bool, /** Whether this PC lets it run scripts, which the modules are. */ pub scripts: bool, pub who: String, pub sub: String, pub trouble: String }
-pub(crate) fn power_at() -> Option<(PathBuf, bool)> { if let Some(p) = find(Kind::PowerShell) { return Some((p, true)); } if !cfg!(windows) { return None; } let p = PathBuf::from(std::env::var_os("SystemRoot")?).join(r"System32\WindowsPowerShell\v1.0\powershell.exe"); p.is_file().then_some((p, false)) }
+pub(crate) fn power_at() -> Option<(PathBuf, bool)> { if crate::demo::on() { return None; } if let Some(p) = find(Kind::PowerShell) { return Some((p, true)); } if !cfg!(windows) { return None; } let p = PathBuf::from(std::env::var_os("SystemRoot")?).join(r"System32\WindowsPowerShell\v1.0\powershell.exe"); p.is_file().then_some((p, false)) }
 const LOOK: &str = "$m = Get-Module -ListAvailable Az.Accounts | Sort-Object Version -Descending | Select-Object -First 1; $c = $null; if ($m) { try { Import-Module Az.Accounts -ErrorAction Stop; $c = Get-AzContext } catch {} }; @{ shell = [string]$PSVersionTable.PSVersion; module = [string]$m.Version; old = [bool](Get-Module -ListAvailable AzureRM.Profile); policy = [string](Get-ExecutionPolicy); who = [string]$c.Account.Id; sub = [string]$c.Subscription.Name } | ConvertTo-Json -Compress";
-pub fn power() -> Power { let Some((at, seven)) = power_at() else { return Power { trouble: "There's no PowerShell on this PC.".into(), ..Default::default() } }; let mut c = Command::new(at); c.stdin(Stdio::null()).args(["-NoProfile", "-NonInteractive", "-Command", LOOK]); hide(&mut c); match c.output() { Err(e) => Power { seven, trouble: e.to_string(), ..Default::default() }, Ok(o) => powered(&o.stdout, seven).unwrap_or_else(|| Power { seven, trouble: String::from_utf8_lossy(&o.stderr).lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or("PowerShell gave no answer.").chars().take(300).collect(), ..Default::default() }) } }
+pub fn power() -> Power { let Some((at, seven)) = power_at() else { return Power { trouble: if crate::demo::on() { crate::demo::NO } else { "There's no PowerShell on this PC." }.into(), ..Default::default() } }; let mut c = Command::new(at); c.stdin(Stdio::null()).args(["-NoProfile", "-NonInteractive", "-Command", LOOK]); hide(&mut c); match c.output() { Err(e) => Power { seven, trouble: e.to_string(), ..Default::default() }, Ok(o) => powered(&o.stdout, seven).unwrap_or_else(|| Power { seven, trouble: String::from_utf8_lossy(&o.stderr).lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or("PowerShell gave no answer.").chars().take(300).collect(), ..Default::default() }) } }
 fn powered(b: &[u8], seven: bool) -> Option<Power> { let v: Value = serde_json::from_str(String::from_utf8_lossy(b).lines().rev().find(|l| l.starts_with('{'))?).ok()?; let t = |k: &str| v[k].as_str().unwrap_or("").to_string(); Some(Power { seven, shell: t("shell"), module: t("module"), old: v["old"] == true, scripts: !["Restricted", "AllSigned"].contains(&t("policy").as_str()), who: t("who"), sub: t("sub"), trouble: String::new() }) }
 /// Gets Microsoft's modules from their own gallery, for this person only, in a window of its own.
 pub fn install_modules() -> Result<(), String> {

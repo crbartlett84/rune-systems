@@ -7,7 +7,7 @@ use windows_sys::Win32::{Foundation::*, Media::Audio::*, System::{LibraryLoader:
 pub enum Ask { Open, Check, Quit }
 enum Do { Tip(String), End }
 
-const CLASS: &str = "RuneCloudTray"; const TRAY: u32 = WM_APP + 1; const SHOW: u32 = WM_APP + 2; const WORK: u32 = WM_APP + 3; const KEYED: u32 = NIN_SELECT | 1;
+fn class() -> Vec<u16> { wide(if crate::demo::on() { "RuneCloudDemoTray" } else { "RuneCloudTray" }) } const TRAY: u32 = WM_APP + 1; const SHOW: u32 = WM_APP + 2; const WORK: u32 = WM_APP + 3; const KEYED: u32 = NIN_SELECT | 1;
 static JOBS: Mutex<Vec<Do>> = Mutex::new(vec![]); static WINDOW: AtomicIsize = AtomicIsize::new(0); static AGAIN: AtomicU32 = AtomicU32::new(0); static ASKS: OnceLock<Sender<Ask>> = OnceLock::new();
 struct State { tip: String, here: bool }
 thread_local! { static STATE: RefCell<Option<State>> = const { RefCell::new(None) }; }
@@ -20,8 +20,8 @@ pub fn only_trusted_dlls() { unsafe { windows_sys::Win32::System::LibraryLoader:
 pub fn only_one(show: bool) -> bool {
     unsafe {
         // Kept for as long as the app runs. Each settings folder is an app of its own.
-        let own = std::env::var("RUNECLOUD_SETTINGS").unwrap_or_default().replace(['\\', '/'], "|"); CreateMutexW(null(), 0, wide(&format!("Local\\RuneCloud{own}")).as_ptr()); if GetLastError() != ERROR_ALREADY_EXISTS { return true; }
-        if show { let w = FindWindowW(wide(CLASS).as_ptr(), null()); if !w.is_null() { let mut pid = 0; GetWindowThreadProcessId(w, &mut pid); AllowSetForegroundWindow(pid); PostMessageW(w, SHOW, 0, 0); } } false
+        let own = if crate::demo::on() { "|demo".into() } else { std::env::var("RUNECLOUD_SETTINGS").unwrap_or_default().replace(['\\', '/'], "|") }; CreateMutexW(null(), 0, wide(&format!("Local\\RuneCloud{own}")).as_ptr()); if GetLastError() != ERROR_ALREADY_EXISTS { return true; }
+        if show { let w = FindWindowW(class().as_ptr(), null()); if !w.is_null() { let mut pid = 0; GetWindowThreadProcessId(w, &mut pid); AllowSetForegroundWindow(pid); PostMessageW(w, SHOW, 0, 0); } } false
     }
 }
 /// Asks a console program to finish up, the way Ctrl+Break does. It has a console of its own that nobody can see, so this borrows it for a moment.
@@ -48,7 +48,7 @@ fn icon(w: HWND, s: &State, what: u32, flags: u32, fill: impl FnOnce(&mut NOTIFY
 }
 fn run(tx: Sender<Ask>, up: Sender<()>) {
     unsafe {
-        let c = wide(CLASS); let m = GetModuleHandleW(null()); let mut wc: WNDCLASSW = std::mem::zeroed(); wc.lpfnWndProc = Some(proc); wc.hInstance = m; wc.lpszClassName = c.as_ptr(); RegisterClassW(&wc);
+        let c = class(); let m = GetModuleHandleW(null()); let mut wc: WNDCLASSW = std::mem::zeroed(); wc.lpfnWndProc = Some(proc); wc.hInstance = m; wc.lpszClassName = c.as_ptr(); RegisterClassW(&wc);
         ASKS.set(tx).ok(); AGAIN.store(RegisterWindowMessageW(wide("TaskbarCreated").as_ptr()), SeqCst); let mut s = State { tip: "RuneCloud".into(), here: false };
         let w = CreateWindowExW(WS_EX_TOOLWINDOW, c.as_ptr(), c.as_ptr(), WS_POPUP, 0, 0, 0, 0, null_mut(), null_mut(), m, null()); if w.is_null() { return; }
         s.here = icon(w, &s, NIM_ADD, 0, |_| {}); STATE.with(|x| *x.borrow_mut() = Some(s)); WINDOW.store(w as isize, SeqCst); up.send(()).ok();

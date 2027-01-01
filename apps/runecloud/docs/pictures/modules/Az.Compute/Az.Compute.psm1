@@ -1,0 +1,2 @@
+function Get-AzVM { param($Name, $ResourceGroupName, [switch]$Status) [pscustomobject]@{ Name = $Name; ResourceGroupName = 'rg-payroll-dev'; PowerState = 'VM running' } }
+function Restart-AzVM { [CmdletBinding(SupportsShouldProcess)] param($ResourceGroupName, $Name) if ($PSCmdlet.ShouldProcess($Name, 'Restart-AzVM')) { Start-Sleep 4; [pscustomobject]@{ OperationId = '7d1e'; Status = 'Succeeded'; StartTime = '21:14:02'; EndTime = '21:14:06' } } }

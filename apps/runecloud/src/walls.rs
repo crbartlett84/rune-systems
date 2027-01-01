@@ -13,8 +13,7 @@ impl Walls {
     }
 }
 fn at(ip: Ip) -> String { Cidr::of(ip).to_string() }
-#[cfg(not(feature = "pretend"))] fn dial(place: &str, key: &str) -> Result<Box_, String> { Box_::new(place, key) }
-#[cfg(feature = "pretend")] fn dial(place: &str, key: &str) -> Result<Box_, String> { let b = Box_::new(place, key)?; Ok(if made_up() { Box_::pretend(&FAKE.get_or_init(cloud::pretend::Azure::start).base) } else { b }) }
+fn dial(place: &str, key: &str) -> Result<Box_, String> { let b = Box_::new(place, key)?; Ok(if made_up() { Box_::pretend(&FAKE.get_or_init(cloud::pretend::Azure::start).base) } else { b }) }
 impl RuneCloud {
     /// The ones that belong with the tenant that's been read.
     pub(super) fn palos(&self) -> Vec<Palo> { self.walls.held.iter().filter(|h| h.tenant == self.inv.tenant).map(|h| h.palo.clone()).collect() }
