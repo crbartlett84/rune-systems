@@ -1,0 +1,39 @@
+name: Store package
+# Makes RuneCloud's package for the Microsoft Store from a build that's already done, and tries it out. It doesn't send it anywhere.
+on:
+  workflow_dispatch:
+    inputs:
+      run: { description: "The Build run to take RuneCloud.exe from", required: true }
+      name: { description: "Package name, from Partner Center", required: false }
+      publisher: { description: "Publisher, from Partner Center (CN=...)", required: false }
+      publisher_name: { description: "Publisher display name, from Partner Center", required: false }
+permissions:
+  contents: read
+  actions: read
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get the build
+        shell: pwsh
+        env: { GH_TOKEN: "${{ github.token }}", RUN: "${{ inputs.run }}" }
+        run: gh run download $env:RUN -n RuneCloud-windows-x64 -D exe
+      - name: Make it, and try it
+        shell: powershell
+        run: |
+          apps/runecloud/store/pack.ps1 -Exe exe\RuneCloud.exe -Out RuneCloud-test.msix
+          apps/runecloud/store/try.ps1 -Exe exe\RuneCloud.exe -Package RuneCloud-test.msix
+      - name: The one for the Store
+        if: inputs.publisher != ''
+        shell: powershell
+        env: { NAME: "${{ inputs.name }}", PUBLISHER: "${{ inputs.publisher }}", PUBLISHER_NAME: "${{ inputs.publisher_name }}" }
+        run: apps/runecloud/store/pack.ps1 -Store -Exe exe\RuneCloud.exe -Out RuneCloud-Store.msix -Name $env:NAME -Publisher $env:PUBLISHER -PublisherName $env:PUBLISHER_NAME
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: RuneCloud-Store
+          path: |
+            *.msix
+            store-test.xml

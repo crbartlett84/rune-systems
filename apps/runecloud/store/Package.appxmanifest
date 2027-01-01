@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- RuneCloud as a package for the Microsoft Store. store/pack.ps1 fills in what's between the @ signs. -->
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+         xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+         xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+         xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+         IgnorableNamespaces="uap desktop rescap">
+  <Identity Name="@NAME@" Publisher="@PUBLISHER@" Version="@VERSION@" ProcessorArchitecture="x64" />
+  <Properties>
+    <DisplayName>@TITLE@</DisplayName>
+    <PublisherDisplayName>@PUBLISHERNAME@</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+  <Resources><Resource Language="en-us" /></Resources>
+  <Dependencies><TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" /></Dependencies>
+  <Applications>
+    <Application Id="RuneCloud" Executable="RuneCloud.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="@TITLE@" Description="What's in Azure, what changed, and what a Terraform plan would do" BackgroundColor="transparent" Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png" />
+      <Extensions>
+        <!-- Off until someone turns on "Start with Windows". -->
+        <desktop:Extension Category="windows.startupTask" Executable="RuneCloud.exe" EntryPoint="Windows.FullTrustApplication">
+          <desktop:StartupTask TaskId="RuneCloud" Enabled="false" DisplayName="@TITLE@" />
+        </desktop:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+  <Capabilities>
+    <!-- It runs the person's own Azure CLI, Terraform and PowerShell, so it can't be sandboxed. -->
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>

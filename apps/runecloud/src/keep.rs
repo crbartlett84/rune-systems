@@ -5,7 +5,10 @@ use std::{path::{Path, PathBuf}, ptr::{null, null_mut}, sync::{Mutex, atomic::{A
 use windows_sys::Win32::{Foundation::LocalFree, Security::Cryptography::*, System::Registry::*};
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)] #[serde(default)] pub struct Keep { pub tenant: String, pub rules: Option<PathBuf>, pub known: Knowns, /** Doesn't open saved plan files, so Terraform isn't missed. */ pub no_plans: bool, pub repos: Vec<crate::repos::Repo>, pub stores: Vec<crate::drift::Store>, /** The model to ask, if it's been turned on. A key here is locked with the rest. */ pub ai: crate::ask::Ai, pub watch: crate::watch::Wish, /** More boards to look for tasks on. */ pub boards: Vec<crate::repos::Repo>, /** May open draft pull requests and comment on tasks. */ pub propose: bool, /** Has a terminal along the bottom. */ pub terminal: bool, /** Who looks after what, by ID. */ pub owners: crate::owners::Said, /** May run an approved change. */ pub run: bool, /** Only runs code someone else approved. */ pub second: bool, /** Parts of Azure to look at by themselves, and the one that's on. */ pub focuses: Vec<crate::focus::Focus>, pub focus: Option<String>, /** What was said about the things on Today. */ pub held: crate::today::Holds, /** Lists the small things by themselves too. */ pub unfold: bool, /** What was picked for a new network design. */ pub wish: Option<crate::design::Wish>, /** The workspace that was asked last, and questions someone wrote. */ pub shop: String, pub asks: Vec<crate::law::Mine>, /** Where the rules of a new firewall will live, and what was decided about the old ones. */ pub home: crate::prune::Home, pub rules_said: crate::prune::Saids, /** Doesn't ask whether there's a newer version. */ pub no_news: bool }
-fn place() -> Option<PathBuf> { Some(match std::env::var_os("RUNECLOUD_SETTINGS") { Some(p) => p.into(), None => PathBuf::from(std::env::var_os("APPDATA")?).join("Rune Systems").join("RuneCloud") }) }
+fn place() -> Option<PathBuf> { Some(match std::env::var_os("RUNECLOUD_SETTINGS") { Some(p) => p.into(), None => match crate::store::place() { Some(p) => p, None => roaming()? } }) }
+fn roaming() -> Option<PathBuf> { Some(PathBuf::from(std::env::var_os("APPDATA")?).join("Rune Systems").join("RuneCloud")) }
+/// The first time the Store's copy opens, it takes the other one's settings along.
+pub fn bring_along() -> Result<bool, String> { let (None, Some(to), Some(from)) = (std::env::var_os("RUNECLOUD_SETTINGS"), crate::store::place(), roaming()) else { return Ok(false) }; crate::store::bring(&from, &to).map_err(|e| format!("Your settings from the other copy of RuneCloud couldn't be brought along: {e}")) }
 fn blob(b: &[u8]) -> CRYPT_INTEGER_BLOB { CRYPT_INTEGER_BLOB { cbData: b.len() as u32, pbData: b.as_ptr() as _ } }
 fn take(ok: i32, o: CRYPT_INTEGER_BLOB) -> Option<Vec<u8>> { if ok == 0 || o.pbData.is_null() { return None; } unsafe { let v = std::slice::from_raw_parts(o.pbData, o.cbData as usize).to_vec(); LocalFree(o.pbData as _); Some(v) } }
 fn lock(b: &[u8]) -> Option<Vec<u8>> { let mut o = CRYPT_INTEGER_BLOB { cbData: 0, pbData: null_mut() }; let ok = unsafe { CryptProtectData(&blob(b), null(), null(), null(), null(), CRYPTPROTECT_UI_FORBIDDEN, &mut o) }; take(ok, o) }
@@ -76,14 +79,16 @@ const RUN: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 fn line() -> Option<String> { Some(format!("\"{}\" --quiet", std::env::current_exe().ok()?.display())) }
 fn text(key: &str, name: &str) -> Option<String> { let mut b = [0u16; 1024]; let mut n = 2048u32; let r = unsafe { RegGetValueW(HKEY_CURRENT_USER, wide(key).as_ptr(), wide(name).as_ptr(), RRF_RT_REG_SZ, null_mut(), b.as_mut_ptr() as _, &mut n) }; (r == 0).then(|| String::from_utf16_lossy(&b[..(n as usize / 2).saturating_sub(1)])) }
 /// Whether this copy starts when Windows does.
-pub fn starts_with_windows() -> bool { line().is_some() && text(RUN, "RuneCloud") == line() }
+pub fn starts_with_windows() -> bool { if crate::store::family().is_some() { return crate::store::starts(); } line().is_some() && text(RUN, "RuneCloud") == line() }
 pub fn start_with_windows(on: bool) -> bool {
+    if crate::store::family().is_some() { return crate::store::start(on); }
     unsafe { if on { let Some(l) = line() else { return false }; let l = wide(&l); RegSetKeyValueW(HKEY_CURRENT_USER, wide(RUN).as_ptr(), wide("RuneCloud").as_ptr(), REG_SZ, l.as_ptr() as _, l.len() as u32 * 2) == 0 } else { matches!(RegDeleteKeyValueW(HKEY_CURRENT_USER, wide(RUN).as_ptr(), wide("RuneCloud").as_ptr()), 0 | 2) } }
 }
 /// The name Windows knows the app by, for notifications.
 pub const APP: &str = "RuneSystems.RuneCloud";
 /// Puts the app in this person's Start menu. Windows only shows notifications from programs that are there.
 pub fn in_start_menu() -> Result<(), String> {
+    if crate::store::family().is_some() { return Ok(()); }
     use windows::{Win32::{Storage::EnhancedStorage::PKEY_AppUserModel_ID, System::Com::{CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize, IPersistFile, STGM_READ, StructuredStorage::PROPVARIANT}, UI::Shell::{IShellLinkW, PropertiesSystem::IPropertyStore, SLGP_RAWPATH, ShellLink}}, core::{HSTRING, Interface}};
     let me = std::env::current_exe().map_err(|e| e.to_string())?; let at = PathBuf::from(std::env::var_os("APPDATA").ok_or("no place for it")?).join("Microsoft\\Windows\\Start Menu\\Programs\\RuneCloud.lnk"); let to = HSTRING::from(at.as_os_str());
     unsafe {

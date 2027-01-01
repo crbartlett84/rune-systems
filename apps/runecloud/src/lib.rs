@@ -29,5 +29,5 @@ pub mod term;
 pub mod tools;
 pub mod vmware; pub mod watch;
 #[cfg(any(test, feature = "pretend"))] pub mod pretend; #[cfg(any(test, feature = "pretend"))] pub mod pretend_across;
-#[cfg(windows)] pub mod keep;
+#[cfg(windows)] pub mod keep; #[cfg(windows)] pub mod store;
 #[cfg(windows)] pub mod shell;

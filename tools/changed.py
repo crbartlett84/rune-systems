@@ -16,8 +16,8 @@ TOGETHER = {'runehearth-windows': {'runehearth'}, 'runehearth': {'runehearth-win
 
 def git(*a): return subprocess.run(['git', '-C', ROOT, *a], capture_output=True, text=True, check=True).stdout
 def words(path):
-    """Pictures and readmes aren't built into anything."""
-    return path.endswith('/README.md') or '/' not in path and path.endswith('.md') or '/docs/' in path
+    """Pictures, readmes and what makes the Store package aren't built into anything."""
+    return path.endswith('/README.md') or '/store/' in path or '/' not in path and path.endswith('.md') or '/docs/' in path
 def used(lock):
     """For each package here: everything it's built from, with versions, and which of those are here too."""
     all_ = tomllib.loads(lock)['package']; by = {}
@@ -35,7 +35,7 @@ def used(lock):
         out[p['name']] = ({(*k, q.get('checksum')) for k, q in seen.items() if 'source' in q}, {q['name'] for q in seen.values() if 'source' not in q})
     return out
 def changed(paths, old, new, apps):
-    if any(p.startswith(EVERYTHING) for p in paths): return set(apps)
+    if any(p.startswith(EVERYTHING) and p != '.github/workflows/store.yml' for p in paths): return set(apps)
     touched = {p.split('/')[1] for p in paths if p.count('/') > 1 and p.split('/')[0] in ('apps', 'crates') and not words(p)}
     a, b = used(old), used(new); hit = {x for x in apps if x not in a or a[x][0] != b[x][0] or b[x][1] & touched}
     return hit | {y for x in hit for y in TOGETHER.get(x, ())}

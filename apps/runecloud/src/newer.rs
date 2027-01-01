@@ -14,7 +14,7 @@ fn best(l: &Value, mine: &str) -> Option<Newer> { let me = parts(mine)?; l.as_ar
 /// None when there's nothing newer. An error is for the log, and never for a window.
 pub fn look(base: &str, mine: &str) -> Result<Option<Newer>, String> { let mut r = azure::agent().get(&format!("{base}/repos/{REPO}/releases?per_page=50")).header("accept", "application/vnd.github+json").call().map_err(|e| format!("GitHub couldn't be reached: {e}"))?; if r.status() != 200 { return Err(format!("GitHub answered with error {}.", r.status().as_u16())); } let v: Value = r.body_mut().with_config().limit(5 << 20).read_json().map_err(|_| "GitHub's answer made no sense.".to_string())?; Ok(best(&v, mine)) }
 /// The Microsoft Store keeps its own copies up to date, and puts them in a folder of this name.
-pub fn from_store() -> bool { std::env::current_exe().is_ok_and(|p| p.components().any(|c| c.as_os_str().eq_ignore_ascii_case("WindowsApps"))) }
+pub fn from_store() -> bool { #[cfg(windows)] if crate::store::family().is_some() { return true; } std::env::current_exe().is_ok_and(|p| p.components().any(|c| c.as_os_str().eq_ignore_ascii_case("WindowsApps"))) }
 
 #[cfg(test)] mod tests {
     use super::*; use serde_json::json;
