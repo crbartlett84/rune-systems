@@ -11,7 +11,7 @@ $p = Start-Process $Exe -PassThru; $null = $p.Handle; Check 'the zip copy opens'
 "Installing"
 $c = New-SelfSignedCertificate -Type Custom -Subject 'CN=RuneCloud test' -KeyUsage DigitalSignature -CertStoreLocation Cert:\CurrentUser\My -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}') -NotAfter (Get-Date).AddDays(1)
 $tool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.*\x64\signtool.exe" | Select-Object -Last 1; & $tool.FullName sign /fd SHA256 /sha1 $c.Thumbprint $Package; if ($LASTEXITCODE) { throw 'signtool failed' }
-Export-Certificate $c -FilePath "$env:TEMP\rc.cer" | Out-Null; Import-Certificate "$env:TEMP\rc.cer" -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+Export-Certificate -Cert $c -FilePath "$env:TEMP\rc.cer" | Out-Null; Import-Certificate "$env:TEMP\rc.cer" -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
 Add-AppxPackage $Package; $a = Get-AppxPackage $name; Check 'it installs' ($null -ne $a); $fam = $a.PackageFamilyName; $own = "$env:LOCALAPPDATA\Packages\$fam\LocalState\RuneCloud"; "      $($a.PackageFullName)"
 
 "Opening it from the Start menu"
